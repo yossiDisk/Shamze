@@ -904,11 +904,6 @@
       font-size: 12px; font-weight: 700;
     }
 
-    .connecting-badge {
-      background: #ffc107; color: #333; padding: 3px 10px; border-radius: 20px;
-      font-size: 12px; font-weight: 700;
-    }
-
     .validated-badge {
       background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe;
       padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
@@ -921,87 +916,73 @@
 
     .deal-age { font-size: 11px; color: #475569; font-weight: 600; }
 
-    .flight-body { padding: 14px; }
+    .flight-price-box { text-align: left; }
+    .flight-price-note { font-size: 11px; color: #64748b; font-weight: 600; }
+    .flight-price-was { font-size: 12px; color: #94a3b8; text-decoration: line-through; margin-left: 6px; }
+    .flight-savings { font-size: 11px; color: #0a7d2c; font-weight: 700; }
 
-    .flight-route { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .flight-endpoint { text-align: center; flex: 1; }
-    .flight-time { font-size: 24px; font-weight: 700; color: #333; }
-    .flight-location { color: #666; margin-top: 5px; }
-    .flight-arrow { flex: 0 0 auto; margin: 0 20px; color: #999; }
+    .flight-body { padding: 14px 16px; }
 
-    .flight-dates {
-      background: #f8f9fa;
-      padding: 10px;
-      border-radius: 10px;
-      margin-bottom: 12px;
-      text-align: center;
-      color: #666;
-    }
-
-    /* ערוצי הזמנה - השוואת מחירים בתוך קלף הטיסה */
-    .price-channels {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 12px;
-    }
-
-    .price-channels-title {
-      font-size: 12px;
-      font-weight: 800;
-      color: #475569;
-      text-align: right;
-      margin-bottom: 2px;
-    }
-
-    .price-channel {
-      display: flex;
-      justify-content: space-between;
+    /* שורת הלוך / חזור */
+    .fl-leg-row {
+      display: grid;
+      grid-template-columns: 54px auto 1fr auto;
       align-items: center;
-      gap: 8px;
-      background: #f8fafc;
-      border: 1.5px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 8px 12px;
-      cursor: pointer;
-      transition: all 0.2s ease;
+      gap: 10px;
+      padding: 8px 0;
     }
-
-    .price-channel:hover { border-color: var(--accent-green); background: #f0fdf4; transform: translateX(-2px); }
-
-    .price-channel.cheapest {
-      background: var(--light-green);
-      border-color: var(--accent-green);
+    .fl-leg-row + .fl-leg-row { border-top: 1px dashed #e2e8f0; }
+    .fl-leg-label { font-size: 12px; font-weight: 800; color: #334155; line-height: 1.3; }
+    .fl-leg-label small { display: block; font-weight: 600; color: #64748b; font-size: 11px; }
+    .fl-leg-point { text-align: center; line-height: 1.15; }
+    .fl-leg-time { font-size: 19px; font-weight: 800; color: #1e293b; direction: ltr; white-space: nowrap; }
+    .fl-leg-time sup { font-size: 10px; color: #dc2626; font-weight: 700; margin-right: 1px; }
+    .fl-leg-code { font-size: 11px; color: #64748b; font-weight: 700; letter-spacing: .5px; }
+    .fl-leg-mid { text-align: center; min-width: 0; }
+    .fl-leg-dur { font-size: 11px; color: #64748b; }
+    .fl-leg-line { height: 2px; background: #cbd5e1; border-radius: 2px; margin: 4px 0; position: relative; }
+    .fl-leg-line.has-stop::after {
+      content: ""; position: absolute; top: 50%; left: 50%; width: 7px; height: 7px;
+      transform: translate(-50%, -50%); background: #fff; border: 2px solid #f59e0b; border-radius: 50%;
     }
+    .fl-leg-stops { font-size: 11px; font-weight: 700; color: #b45309; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fl-leg-stops.direct { color: #15803d; }
+    .fl-leg-airline { font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .price-channel-label {
-      font-size: 13px;
-      font-weight: 700;
-      color: #334155;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+    /* סיכום חיפוש + מיון מהיר מעל התוצאות */
+    .flight-summary {
+      max-width: 900px;
+      margin: 20px auto 0;
+      padding: 0 16px;
     }
-
-    .cheapest-tag {
-      background: #0a7d2c;
-      color: #fff;
-      border-radius: 9999px;
-      padding: 1px 8px;
-      font-size: 10px;
-      font-weight: 800;
+    .flight-summary-line {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px;
+      font-size: 14px; color: #334155;
     }
-
-    .price-channel-price { font-size: 15px; font-weight: 800; color: var(--primary-green); white-space: nowrap; direction: ltr; }
-
-    .channels-savings-note {
-      font-size: 11px;
-      color: #0a7d2c;
-      font-weight: 700;
-      text-align: right;
+    .flight-summary-route { font-weight: 800; font-size: 16px; color: #1e293b; }
+    .flight-summary-status { font-size: 13px; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
+    .flight-summary-status.searching { color: #b45309; font-weight: 700; }
+    .mini-spinner {
+      width: 12px; height: 12px; border: 2px solid #fcd34d; border-top-color: #b45309; border-radius: 50%;
+      animation: spin 0.8s linear infinite; display: inline-block;
     }
+    .quick-sort {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px;
+    }
+    .quick-sort-btn {
+      background: #fff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 8px 6px;
+      font-family: 'Heebo', sans-serif; cursor: pointer; text-align: center; line-height: 1.25;
+      transition: border-color .2s ease, background .2s ease;
+    }
+    .quick-sort-btn:hover { border-color: var(--accent-green); }
+    .quick-sort-btn.active { border-color: var(--accent-green); background: var(--light-green); box-shadow: inset 0 -3px 0 var(--accent-green); }
+    .quick-sort-btn .qs-title { display: block; font-size: 12px; font-weight: 700; color: #475569; }
+    .quick-sort-btn .qs-value { display: block; font-size: 16px; font-weight: 800; color: var(--primary-green); direction: ltr; }
+    .quick-sort-btn .qs-sub { display: block; font-size: 11px; color: #64748b; }
+    .quick-sort-btn:disabled { opacity: .5; cursor: default; }
 
-    .flight-actions { display: flex; gap: 8px; margin-top: 12px; align-items: stretch; }
+    .flight-actions { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+    .flight-actions .flight-icon-btn { min-width: 42px; padding: 8px 10px; }
 
     .flight-book-btn {
       flex: 1;
@@ -1401,29 +1382,6 @@
     html[dir="rtl"] .flatpickr-day.startRange { border-radius: 0 50% 50% 0 !important; }
     html[dir="rtl"] .flatpickr-day.endRange { border-radius: 50% 0 0 50% !important; }
 
-    /* תמונות רקע לקלפי טיסות */
-    .flight-card.with-bg {
-      background-size: cover;
-      background-position: center;
-      color: white;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .flight-card.with-bg::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background-color: rgba(255, 255, 255, 0.72);
-      z-index: 0;
-    }
-
-    .flight-card.with-bg > * {
-      position: relative;
-      color: #000;
-      z-index: 2;
-    }
-
     /* ===== חיפוש מוצרים במסך אחד: התאמות + פאנל הצעות ===== */
     #searchInput::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
     #clearSearch { display: none; background: none; border: 0; width: 44px; height: 44px; font-size: 16px; }
@@ -1519,8 +1477,6 @@
 
       .flight-inputs-row { flex-direction: column; }
       .flight-input-group { max-width: 100%; }
-      .flight-route { flex-direction: column; gap: 15px; }
-      .flight-arrow { transform: rotate(90deg); margin: 10px 0; }
       .filters-sort-container { flex-direction: column; align-items: stretch; }
       .flight-results-container { grid-template-columns: 1fr; }
       .comparison-result { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
@@ -1729,6 +1685,8 @@
           <p>מחפש טיסות...</p>
           <p id="loadingStatus" class="text-sm text-gray-600 mt-2"></p>
         </div>
+
+        <div id="flightSummary" class="flight-summary" style="display: none;" aria-live="polite"></div>
 
         <div id="filtersContainer" class="filters-sort-container" style="display: none;">
           <div class="filter-group">
@@ -2249,6 +2207,8 @@
       let citiesData = [];
       let flightResults = [];
       let filteredFlightResults = [];
+      let flightSearchInProgress = false;
+      let airlineNameByCode = {};
       let selectedOrigin = null;
       let selectedDestination = null;
       let pollingInterval = null;
@@ -2864,6 +2824,11 @@
           document.getElementById('flightResultsContainer').innerHTML = '';
           document.getElementById('flightLoadingContainer').style.display = 'block';
           document.getElementById('filtersContainer').style.display = 'none';
+          document.getElementById('flightSummary').style.display = 'none';
+          updateFlightSearchStatus('', false);
+          if (pollingInterval) { clearInterval(pollingInterval); pollingInterval = null; }
+          flightSearchInProgress = false;
+          flightResults = [];
 
           await performFlightsRequest(url);
 
@@ -2901,6 +2866,7 @@
           }
 
           if (statusCode === 206) {
+            flightSearchInProgress = true;
             startPolling(url);
           } else {
             stopPolling();
@@ -2922,8 +2888,6 @@
 
       function startPolling(url) {
         if (pollingInterval) return;
-
-        updateFlightSearchStatus('מצאנו תוצאות ראשוניות — ממשיכים לחפש במקומות נוספים כדי למצוא מחיר אפילו זול יותר...');
 
         pollingInterval = setInterval(async () => {
           try {
@@ -2947,8 +2911,9 @@
           clearInterval(pollingInterval);
           pollingInterval = null;
         }
+        flightSearchInProgress = false;
         document.getElementById('loadingStatus').textContent = '';
-        updateFlightSearchStatus('החיפוש הושלם ✅');
+        if (flightResults.length) renderFlightSummary();
       }
 
       function updateFlightSearchStatus(message, show = true) {
@@ -2963,16 +2928,19 @@
         document.getElementById('flightLoadingContainer').style.display = 'none';
 
         if (results.length === 0) {
+          flightResults = [];
+          document.getElementById('flightSummary').style.display = 'none';
           document.getElementById('flightResultsContainer').innerHTML = '<p class="text-center text-gray-600" style="grid-column: 1 / -1;">לא נמצאו טיסות התואמות לחיפוש שלך</p>';
           return;
         }
 
         flightResults = results;
+        airlineNameByCode = buildAirlineNameMap(results);
         filteredFlightResults = [...results];
 
         if (statusCode === 200) {
           const cheapestFlight = results.reduce((prev, current) =>
-            prev.price_usd < current.price_usd ? prev : current
+            bestPrice(prev) <= bestPrice(current) ? prev : current
           );
 
           const searchParams = {
@@ -2994,6 +2962,33 @@
         if (statusCode === 206) {
           document.getElementById('loadingStatus').textContent = 'ממשיך לחפש עוד טיסות...';
         }
+      }
+
+      // ה-API מחזיר airline_name כרשימה אלפביתית ("אל על,וויז אייר") ולא לפי הלוך/חזור.
+      // בונים מיפוי קוד→שם מתוך תוצאות שבהן הלוך וחזור באותה חברה.
+      function buildAirlineNameMap(results) {
+        const map = {};
+        results.forEach(f => {
+          const d = f.deal_details || {};
+          if (d.origin_airline && d.origin_airline === d.destination_airline && f.airline_name && !String(f.airline_name).includes(',')) {
+            map[d.origin_airline] = f.airline_name;
+          }
+        });
+        return map;
+      }
+
+      function legAirlineNames(flight) {
+        const d = flight.deal_details || {};
+        const out = d.origin_airline, inb = d.destination_airline;
+        if (!out || !inb || out === inb) return null;
+        const names = String(flight.airline_name || '').split(',').map(n => n.trim()).filter(Boolean);
+        let outName = airlineNameByCode[out] || null;
+        let inName = airlineNameByCode[inb] || null;
+        if (names.length === 2) {
+          if (outName && !inName) inName = names.find(n => n !== outName) || null;
+          if (inName && !outName) outName = names.find(n => n !== inName) || null;
+        }
+        return { outbound: outName || out, inbound: inName || inb };
       }
 
       function updateAirlineFilter(results) {
@@ -3018,33 +3013,31 @@
         }
       }
 
-      // --- ערוצי הזמנה: השוואת מחירים בין ספקים לאותו דיל ---
+      // --- ערוצי הזמנה ---
+      // המחיר הראשי הוא price_usd. ערוץ נוסף נחשב רק אם הוא זול יותר מהמחיר הראשי
+      // (ה-API מחזיר "ספק ישראלי" כמעט תמיד באותו מחיר ועם אותו ספק, וערוץ חברת התעופה כמעט תמיד יקר יותר).
+      // price_premium_usd לא מוצג בשלב זה.
       function getPriceChannels(flight) {
+        const mainPrice = Number(flight.price_usd);
         const channels = [];
-
         if (flight.price_usd != null && flight.fly_url) {
-          channels.push({ key: 'main', label: 'מחיר הדיל', icon: '🎫', price: Number(flight.price_usd), url: flight.fly_url });
+          channels.push({ key: 'main', price: mainPrice, url: flight.fly_url });
         }
-        if (flight.price_il_usd != null && flight.fly_url2 && Number(flight.price_il_usd) > 0 && flight.fly_url2 !== flight.fly_url) {
-          channels.push({ key: 'il', label: 'ספק ישראלי', icon: '🇮🇱', price: Number(flight.price_il_usd), url: flight.fly_url2 });
-        }
-        //if (flight.price_premium_usd != null && flight.fly_url_premium && Number(flight.price_premium_usd) > 0) {
-        //  channels.push({ key: 'premium', label: 'פרימיום', icon: '⭐', price: Number(flight.price_premium_usd), url: flight.fly_url_premium });
-        //}
-        if (flight.price_airline_usd != null && flight.fly_url_airline && Number(flight.price_airline_usd) > 0) {
-          channels.push({ key: 'airline', label: 'ישירות מחברת התעופה', icon: '🛫', price: Number(flight.price_airline_usd), url: flight.fly_url_airline });
-        }
-
-        // הסרת ערוצים כפולים במחיר וב-URL
-        const unique = [];
-        const seen = new Set();
-        channels.forEach(c => {
-          const k = `${c.price}|${c.url}`;
-          if (!seen.has(k)) { seen.add(k); unique.push(c); }
+        const extra = [
+          { key: 'il', price: flight.price_il_usd, url: flight.fly_url2 },
+          { key: 'airline', price: flight.price_airline_usd, url: flight.fly_url_airline }
+        ];
+        extra.forEach(c => {
+          const p = Number(c.price);
+          if (c.price != null && c.url && p > 0 && p < mainPrice) channels.push({ key: c.key, price: p, url: c.url });
         });
+        channels.sort((a, b) => a.price - b.price);
+        return channels;
+      }
 
-        unique.sort((a, b) => a.price - b.price);
-        return unique;
+      function bestPrice(flight) {
+        const ch = getPriceChannels(flight);
+        return ch.length ? ch[0].price : Number(flight.price_usd);
       }
 
       function formatDealAge(minutes) {
@@ -3069,8 +3062,72 @@
         return `flight|${flight.origin}|${flight.destination}|${flight.date_from}|${flight.date_to}|${flight.airline}|${flight.price_usd}`;
       }
 
+      const HEB_DAYS = ["א'", "ב'", "ג'", "ד'", "ה'", "ו'", "ש'"];
+
+      // "2026-12-10 21:30:00" → חלקים, בלי תלות באזור הזמן של הדפדפן (שעות מקומיות של השדה)
+      function parseApiDateTime(str) {
+        const m = String(str || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+        if (!m) return null;
+        return { y: +m[1], mo: +m[2], d: +m[3], hh: m[4], mm: m[5], key: `${m[1]}${m[2]}${m[3]}` };
+      }
+
+      function shortDayDate(str) {
+        const p = parseApiDateTime(str) || (() => {
+          const m = String(str || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+          return m ? { y: +m[1], mo: +m[2], d: +m[3] } : null;
+        })();
+        if (!p) return '';
+        const dow = new Date(p.y, p.mo - 1, p.d).getDay();
+        return `${HEB_DAYS[dow]} ${p.d}.${p.mo}`;
+      }
+
+      function dayDiff(a, b) {
+        if (!a || !b) return 0;
+        return Math.round((new Date(b.y, b.mo - 1, b.d) - new Date(a.y, a.mo - 1, a.d)) / 86400000);
+      }
+
+      function totalDuration(flight) {
+        const d = flight.deal_details || {};
+        return (Number(d.outbound_duration) || 0) + (Number(d.inbound_duration) || 0);
+      }
+
+      function renderLegRow(label, legs, flight, isInbound, airlineName) {
+        if (!legs || !legs.length) return '';
+        const d = flight.deal_details || {};
+        const dep = parseApiDateTime(legs[0].departure_time);
+        const arr = parseApiDateTime(legs[legs.length - 1].arrival_time);
+        const plusDays = dayDiff(dep, arr);
+        const fromCode = isInbound ? flight.destination : flight.origin;
+        const toCode = isInbound ? flight.origin : flight.destination;
+        const stops = legs.length - 1;
+        const duration = isInbound ? d.inbound_duration : d.outbound_duration;
+        const stopCity = isInbound ? d.connection_city_inbound : d.connection_city_outbound;
+        const stopsText = stops === 0 ? 'ישירה'
+          : `${stops === 1 ? 'עצירה' : stops + ' עצירות'}${stopCity ? ' · ' + escapeHtml(stopCity) : ''}`;
+
+        return `
+          <div class="fl-leg-row">
+            <div class="fl-leg-label">${label}<small>${shortDayDate(legs[0].departure_time)}</small></div>
+            <div class="fl-leg-point">
+              <div class="fl-leg-time">${dep ? dep.hh + ':' + dep.mm : ''}</div>
+              <div class="fl-leg-code">${escapeHtml(fromCode || '')}</div>
+            </div>
+            <div class="fl-leg-mid">
+              <div class="fl-leg-dur">${duration ? formatDurationShort(duration) : ''}</div>
+              <div class="fl-leg-line ${stops ? 'has-stop' : ''}"></div>
+              <div class="fl-leg-stops ${stops ? '' : 'direct'}">${stopsText}</div>
+              ${airlineName ? `<div class="fl-leg-airline">${escapeHtml(airlineName)}</div>` : ''}
+            </div>
+            <div class="fl-leg-point">
+              <div class="fl-leg-time">${arr ? arr.hh + ':' + arr.mm : ''}${plusDays > 0 ? `<sup>+${plusDays}</sup>` : ''}</div>
+              <div class="fl-leg-code">${escapeHtml(toCode || '')}</div>
+            </div>
+          </div>`;
+      }
+
       function displayFlightResults(results) {
         const container = document.getElementById('flightResultsContainer');
+        renderFlightSummary();
 
         if (results.length === 0) {
           container.innerHTML = '<p class="text-center text-gray-600" style="grid-column: 1 / -1;">אין טיסות התואמות לסינון שנבחר</p>';
@@ -3078,83 +3135,55 @@
         }
 
         container.innerHTML = results.map((flight, index) => {
-          const isDirect = flight.direct;
           const outboundDetails = flight.deal_details.outbound;
           const inboundDetails = flight.deal_details.inbound;
           const channels = getPriceChannels(flight);
-          const cheapestPrice = channels.length ? channels[0].price : flight.price_usd;
-          const maxPrice = channels.length ? channels[channels.length - 1].price : flight.price_usd;
-          const savings = channels.length > 1 ? Math.round(maxPrice - cheapestPrice) : 0;
+          const mainPrice = Number(flight.price_usd);
+          const price = channels.length ? channels[0].price : mainPrice;
+          const savings = Math.round(mainPrice - price);
           const dealAge = formatDealAge(flight.deal_age_minutes);
           const cabinLabel = cabinClassLabel(flight.cabin_class);
           const favId = flightFavId(flight);
           const faved = isFavorite(favId);
-
-          const channelsHtml = channels.length > 1 ? `
-            <div class="price-channels">
-              <div class="price-channels-title">💰 השוואת ערוצי הזמנה לדיל הזה:</div>
-              ${channels.map((ch, chIdx) => `
-                <div class="price-channel ${chIdx === 0 ? 'cheapest' : ''}"
-                  onclick="bookFlightChannel('${encUrl(ch.url)}', '${ch.key}', ${ch.price}, event)">
-                  <span class="price-channel-label">${ch.icon} ${ch.label}
-                    ${chIdx === 0 ? '<span class="cheapest-tag">הכי משתלם</span>' : ''}
-                  </span>
-                  <span class="price-channel-price">$${ch.price}</span>
-                </div>
-              `).join('')}
-              ${savings > 0 ? `<div class="channels-savings-note">✨ בחירה בערוץ הזול חוסכת עד $${savings} על אותה טיסה</div>` : ''}
-            </div>
-          ` : '';
+          const split = legAirlineNames(flight);
+          const headerAirline = split ? `${split.outbound} / ${split.inbound}` : flight.airline_name;
+          const bookUrl = channels.length ? channels[0].url : flight.fly_url;
+          const bookKey = channels.length ? channels[0].key : 'main';
 
           return `
-          <div class="flight-card with-bg" style="background-image: url('${flight.image_url}')">
+          <div class="flight-card">
               <div class="flight-header">
                 <div class="flight-airline">
-                  <span class="airline-name">${escapeHtml(flight.airline_name)}</span>
-                  ${isDirect ? '<span class="direct-badge">ישירה</span>' : '<span class="connecting-badge">עם עצירה</span>'}
+                  <span class="airline-name">${escapeHtml(headerAirline)}</span>
+                  ${flight.direct ? '<span class="direct-badge">ישירה</span>' : ''}
                   ${flight.validated ? '<span class="validated-badge">✓ מחיר מאומת</span>' : ''}
                   ${cabinLabel ? `<span class="cabin-badge">${cabinLabel}</span>` : ''}
                 </div>
-                <div style="text-align:left;">
-                  <div class="flight-price">$${cheapestPrice}</div>
+                <div class="flight-price-box">
+                  <div class="flight-price">${savings > 0 ? `<span class="flight-price-was">$${mainPrice}</span>` : ''}$${price}</div>
+                  <div class="flight-price-note">הלוך-חזור לנוסע</div>
+                  ${savings > 0 ? `<div class="flight-savings">חיסכון של $${savings}</div>` : ''}
                   ${dealAge ? `<div class="deal-age">🕐 ${dealAge}</div>` : ''}
                 </div>
               </div>
 
               <div class="flight-body">
-                <div class="flight-route">
-                  <div class="flight-endpoint">
-                    <div class="flight-time">${formatTime(outboundDetails[0].departure_time)}</div>
-                    <div class="flight-location">${escapeHtml(flight.origin_city)}</div>
-                  </div>
-
-                  <div class="flight-arrow">→</div>
-
-                  <div class="flight-endpoint">
-                    <div class="flight-time">${formatTime(outboundDetails[outboundDetails.length - 1].arrival_time)}</div>
-                    <div class="flight-location">${escapeHtml(flight.destination_city)}</div>
-                  </div>
-                </div>
-
-                <div class="flight-dates">
-                  ${escapeHtml(flight.dates_subtitle || '')} • ${flight.nights} לילות
-                </div>
-
-                ${channelsHtml}
+                ${renderLegRow('הלוך', outboundDetails, flight, false, split && split.outbound)}
+                ${renderLegRow('חזור', inboundDetails, flight, true, split && split.inbound)}
 
                 <div class="flight-actions">
-                  <button class="flight-book-btn" onclick="bookFlight('${encUrl(channels.length ? channels[0].url : flight.fly_url)}')">
-                    הזמן טיסה
+                  <button class="flight-book-btn" onclick="bookFlightChannel('${encUrl(bookUrl)}', '${bookKey}', ${price}, event)">
+                    להזמנה ב-$${price}
                   </button>
-                  <button class="flight-icon-btn share-btn" title="שיתוף הדיל בוואטסאפ" onclick="shareFlightDeal(${index}, event)">
+                  <button class="flight-icon-btn share-btn" title="שיתוף הדיל בוואטסאפ" aria-label="שיתוף בוואטסאפ" onclick="shareFlightDeal(${index}, event)">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
                     </svg>
                   </button>
                   <button class="flight-icon-btn fav-btn ${faved ? 'faved' : ''}" data-fav-id="${favId}"
-                    title="שמירה למועדפים" onclick="toggleFlightFavorite(${index}, event)">${faved ? '❤️' : '🤍'}</button>
-                  <button class="flight-details-toggle" onclick="toggleFlightDetails(${index})">
-                    פרטי טיסה
+                    title="שמירה למועדפים" aria-label="שמירה למועדפים" onclick="toggleFlightFavorite(${index}, event)">${faved ? '❤️' : '🤍'}</button>
+                  <button class="flight-details-toggle" aria-expanded="false" onclick="toggleFlightDetails(${index}, this)">
+                    פרטים ▾
                   </button>
                 </div>
               </div>
@@ -3174,6 +3203,68 @@
           `;
         }).join('');
       }
+
+      // --- שורת סיכום + מיון מהיר מעל התוצאות ---
+      function currentQuickSort() {
+        const sortBy = document.getElementById('sortFlights').value;
+        const directOnly = document.getElementById('directFlightsOnly').checked;
+        if (sortBy === 'price-asc' && directOnly) return 'direct';
+        if (sortBy === 'price-asc') return 'cheapest';
+        if (sortBy === 'duration-asc' && !directOnly) return 'fastest';
+        return '';
+      }
+
+      function renderFlightSummary() {
+        const box = document.getElementById('flightSummary');
+        if (!box) return;
+        if (!flightResults.length) { box.style.display = 'none'; return; }
+
+        const first = flightResults[0];
+        const cheapest = Math.min(...flightResults.map(bestPrice));
+        const fastest = flightResults.reduce((a, b) => totalDuration(b) < totalDuration(a) ? b : a);
+        const directs = flightResults.filter(f => f.direct);
+        const cheapestDirect = directs.length ? Math.min(...directs.map(bestPrice)) : null;
+        const active = currentQuickSort();
+        const from = escapeHtml((selectedOrigin && selectedOrigin.nameHeb) || first.origin_city || first.origin);
+        const to = escapeHtml((selectedDestination && selectedDestination.nameHeb) || first.destination_city || first.destination);
+        const nights = first.nights ? ` · ${first.nights} לילות` : '';
+        const shown = filteredFlightResults.length;
+        const countText = shown === flightResults.length ? `${shown} טיסות` : `${shown} מתוך ${flightResults.length} טיסות`;
+        const status = flightSearchInProgress
+          ? `<span class="flight-summary-status searching"><span class="mini-spinner"></span>ממשיכים לחפש — המחירים עשויים לרדת</span>`
+          : `<span class="flight-summary-status">✓ ${countText}</span>`;
+
+        box.innerHTML = `
+          <div class="flight-summary-line">
+            <div>
+              <span class="flight-summary-route">${from} ⇄ ${to}</span>
+              <span> · ${shortDayDate(first.date_from)} – ${shortDayDate(first.date_to)}${nights}</span>
+            </div>
+            ${status}
+          </div>
+          <div class="quick-sort" role="group" aria-label="מיון מהיר">
+            <button type="button" class="quick-sort-btn ${active === 'cheapest' ? 'active' : ''}" onclick="quickSortFlights('cheapest')">
+              <span class="qs-title">הכי זול</span><span class="qs-value">$${cheapest}</span>
+            </button>
+            <button type="button" class="quick-sort-btn ${active === 'fastest' ? 'active' : ''}" onclick="quickSortFlights('fastest')">
+              <span class="qs-title">הכי מהיר</span><span class="qs-value">$${bestPrice(fastest)}</span>
+              <span class="qs-sub">${formatDurationShort(fastest.deal_details.outbound_duration)} הלוך</span>
+            </button>
+            <button type="button" class="quick-sort-btn ${active === 'direct' ? 'active' : ''}" onclick="quickSortFlights('direct')" ${cheapestDirect == null ? 'disabled' : ''}>
+              <span class="qs-title">ישירה הכי זולה</span><span class="qs-value">${cheapestDirect == null ? '—' : '$' + cheapestDirect}</span>
+            </button>
+          </div>`;
+        box.style.display = 'block';
+      }
+
+      window.quickSortFlights = function (mode) {
+        const sortSel = document.getElementById('sortFlights');
+        const direct = document.getElementById('directFlightsOnly');
+        sortSel.value = mode === 'fastest' ? 'duration-asc' : 'price-asc';
+        direct.checked = mode === 'direct';
+        applyFilters();
+        safeGtag('flight_quick_sort', { mode: mode });
+      };
 
       function renderFlightLegs(legs, details, isInbound = false) {
         return legs.map((leg, index) => {
@@ -3215,13 +3306,19 @@
       }
 
       function formatTime(dateString) {
-        const date = new Date(dateString);
-        return date.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        const p = parseApiDateTime(dateString);
+        return p ? `${p.hh}:${p.mm}` : '';
       }
 
       function formatDate(dateString) {
-        const date = new Date(dateString);
-        return date.toLocaleDateString('he-IL');
+        const m = String(dateString || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${+m[3]}.${+m[2]}.${m[1]}` : '';
+      }
+
+      function formatDurationShort(hours) {
+        const total = Math.round(Number(hours) * 60);
+        const h = Math.floor(total / 60), m = total % 60;
+        return m ? `${h}ש' ${m}ד'` : `${h}ש'`;
       }
 
       function formatDuration(hours) {
@@ -3230,9 +3327,13 @@
         return `${h} שעות ${m > 0 ? `${m} דקות` : ''}`;
       }
 
-      window.toggleFlightDetails = function (index) {
+      window.toggleFlightDetails = function (index, btn) {
         const details = document.getElementById(`flight-details-${index}`);
-        details.classList.toggle('show');
+        const open = details.classList.toggle('show');
+        if (btn) {
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          btn.textContent = open ? 'פרטים ▴' : 'פרטים ▾';
+        }
       };
 
       window.bookFlight = function (encodedUrl) {
@@ -3309,7 +3410,7 @@
 
         filteredFlightResults = flightResults.filter(flight => {
           if (directOnly && !flight.direct) return false;
-          if (flight.price_usd > maxPrice) return false;
+          if (bestPrice(flight) > maxPrice) return false;
           if (selectedAirline && flight.airline_name !== selectedAirline) return false;
           return true;
         });
@@ -3323,13 +3424,11 @@
         filteredFlightResults.sort((a, b) => {
           switch (sortBy) {
             case 'price-asc':
-              return a.price_usd - b.price_usd;
+              return bestPrice(a) - bestPrice(b);
             case 'price-desc':
-              return b.price_usd - a.price_usd;
+              return bestPrice(b) - bestPrice(a);
             case 'duration-asc':
-              const durationA = a.deal_details.outbound_duration + a.deal_details.inbound_duration;
-              const durationB = b.deal_details.outbound_duration + b.deal_details.inbound_duration;
-              return durationA - durationB;
+              return totalDuration(a) - totalDuration(b) || bestPrice(a) - bestPrice(b);
             case 'nights':
               return a.nights - b.nights;
             default:
