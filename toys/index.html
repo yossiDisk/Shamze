@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>בלגן שמח – צעצועים ומשחקים – SHAMZE MALL</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff}
+  #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,.8));cursor:pointer;text-align:center;gap:14px}
+  #overlay h1{margin:0;font-size:46px;letter-spacing:1px}
+  #overlay h1 span:nth-child(7n+1){color:#ff5a7a}#overlay h1 span:nth-child(7n+2){color:#5fd36b}#overlay h1 span:nth-child(7n+3){color:#6f8dff}
+  #overlay h1 span:nth-child(7n+4){color:#ffa04d}#overlay h1 span:nth-child(7n+5){color:#c77dff}#overlay h1 span:nth-child(7n+6){color:#ffd23f}#overlay h1 span:nth-child(7n){color:#3fd0ea}
+  #overlay p{margin:0;opacity:.9;line-height:1.8;font-size:15px}
+  #overlay .go{margin-top:8px;padding:12px 28px;background:#ffd23f;color:#5a1f6b;border-radius:30px;font-weight:800;font-size:18px}
+  #hud{position:fixed;top:10px;right:10px;font-size:12px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:6px;line-height:1.6}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.75;box-shadow:0 0 3px #000}
+  #info{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(15,15,20,.84);border-right:4px solid #ff4fa3;
+    padding:12px 20px;border-radius:8px;min-width:280px;max-width:560px;display:none;backdrop-filter:blur(6px)}
+  #info .row{display:flex;gap:14px;align-items:center}
+  #info img.t{width:64px;height:64px;border-radius:6px;object-fit:cover;background:#fff;flex:none}
+  #info img.t[src=""]{display:none}
+  #info .n{font-size:17px;font-weight:600}
+  #info .p{font-size:24px;color:#ffd23f;font-weight:800;margin-top:2px}
+  #info .z{font-size:12px;opacity:.7;margin-top:2px}
+  #info .h{font-size:13px;margin-top:6px;opacity:.9}
+  #info .h kbd{background:#ffd23f;color:#3b1450;border-radius:4px;padding:1px 7px;font-weight:700;font-family:inherit}
+  #ring{position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;display:none;
+    background:conic-gradient(#ff4fa3 var(--p,0%), rgba(255,255,255,.25) 0);
+    -webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px)}
+  #mallShot{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:50;pointer-events:none}
+  html.arriving #mallShot{display:block} html.arriving #overlay{display:none}
+</style>
+<script>/* arriving through a door from another mall page: show the last frame at once, so the switch is not seen.
+   Every visit starts at the mall entrance, so coming here any other way goes to the lobby (?direct skips that, for testing) */
+(function(){var ok=false;try{var s=JSON.parse(sessionStorage.getItem('shamze.mall.walk')||'null');if(s&&s.to==='toys'&&Date.now()-s.t<15000){ok=true;document.documentElement.classList.add('arriving');window.__mallShot=s.shot||'';}}catch(e){}
+if(!ok&&!/[?&]direct\b/.test(location.search))location.replace(new URL('../lobby/',location.href).href);})();</script>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<img id="mallShot" alt=""><script>if(window.__mallShot)document.getElementById('mallShot').src=window.__mallShot;</script>
+<div id="cross"></div>
+<div id="hud">טוען…</div>
+<div id="ring"></div>
+<div id="info"><div class="row"><img class="t" alt="" src=""><div><div class="n"></div><div class="p"></div><div class="z"></div></div></div><div class="h"></div></div>
+<div id="overlay">
+  <h1><span>ב</span><span>ל</span><span>ג</span><span>ן</span> <span>ש</span><span>מ</span><span>ח</span></h1>
+  <p><b>↑ ↓</b> – קדימה/אחורה · <b>← →</b> – סיבוב במקום · <b>W A S D</b> + <b>עכבר</b> · <b>Shift</b> – מהר יותר<br>
+  כוונו לקופסה על המדף כדי לראות את שם הצעצוע, המחיר והקטגוריה<br>
+  <b>Enter</b> – עמוד המוצר ב-AliExpress (בכרטיסייה חדשה)<br>
+  <b>החזיקו רווח</b> מול צעצוע על דוכן – להפעיל ולכבות: רכבת, סביבון, מכונית על שלט, רובוט רוקד, קסילופון<br>
+  צאו ללובי כדי לחזור לקניון · <b>Q</b> – איכות גרפיקה · <b>Esc</b> – עצירה</p>
+  <div class="go">לחצו כדי להיכנס</div>
+  <p style="font-size:11px;opacity:.55;max-width:760px">מוצרים ומחירים: AliExpress (13 בדצמבר 2026) · המחירים בש"ח כפי שהופיעו באתר באותו יום, ועשויים להשתנות · טקסטורות: Poly Haven (CC0)</p>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { startPage, BASE } from '../mall/engine.js';
+import { buildToysStore, fmt } from '../mall/toys-store.js';
+
+/* ================= בלגן שמח: aim at a box for its details, Enter for its page; long Space switches a toy on and off ================= */
+// the shop floor itself (shelves, boxes, toy stands, signs) is in mall/toys-store.js, shared with the lobby's view through the glass
+let MALL = null, STORE = null;
+const HOLD = .55, infoBox = document.getElementById('info'), ringEl = document.getElementById('ring');
+const tEl = infoBox.querySelector('.t'), nEl = infoBox.querySelector('.n'), pEl = infoBox.querySelector('.p'), zEl = infoBox.querySelector('.z'), hEl = infoBox.querySelector('.h');
+const ray = new THREE.Raycaster(); ray.far = 3.2;
+const CENTER = new THREE.Vector2(), _f = new THREE.Vector3();
+const highlight = new THREE.Box3Helper(new THREE.Box3(), 0xff4fa3); highlight.visible = false;
+let target = null, holdT = 0, spaceFired = false, frameN = 0, cam = null, added = false, aimables = [];
+const keyOf = t => !t ? '' : t.slot ? 's' + STORE.slots.indexOf(t.slot) : 't' + t.stand.name;
+
+// what the crosshair is on: a box front, a toy stand, or (nothing under it) a stand just ahead, in a narrow cone
+function findTarget() {
+  ray.setFromCamera(CENTER, cam);
+  const hits = ray.intersectObjects(aimables, true);
+  for (const h of hits) {
+    if (h.object === STORE.fronts) return { slot: STORE.slotOf(h.faceIndex) };
+    let o = h.object; while (o && !o.userData.stand && !o.userData.fixture) o = o.parent;
+    if (o && o.userData.stand) return { stand: o.userData.stand };
+    if (o && o.userData.fixture) return null;          // a shelf in the way
+  }
+  cam.getWorldDirection(_f); _f.y = 0; _f.normalize();
+  let best = null, bestS = 1e9;
+  for (const st of STORE.stands) {
+    const dx = st.aimAt.x - cam.position.x, dz = st.aimAt.z - cam.position.z, d = Math.hypot(dx, dz);
+    if (d > 2.6) continue;
+    const ang = Math.acos(Math.min(1, (dx * _f.x + dz * _f.z) / d));
+    if (ang > .3) continue;
+    const s = ang * 4 + d; if (s < bestS) { bestS = s; best = st; }
+  }
+  return best ? { stand: best } : null;
+}
+function showInfo(t) {
+  if (!t) { infoBox.style.display = 'none'; return; }
+  infoBox.style.display = 'block';
+  if (t.slot) {
+    const toy = t.slot.toy;
+    tEl.src = BASE + toy.thumb; nEl.textContent = toy.name; pEl.textContent = fmt(toy.price);
+    zEl.textContent = toy.category + (toy.age ? ` · גיל ${toy.age}` : '') + ' · מחיר ב-AliExpress, דצמבר 2026';
+    hEl.innerHTML = '<kbd>Enter</kbd> לעמוד המוצר ב-AliExpress';
+  } else {
+    const st = t.stand, toy = st.toyId && STORE.TOYS.find(x => x.id === st.toyId);
+    tEl.src = toy ? BASE + toy.thumb : ''; nEl.textContent = st.name + (st.on ? ' · פועל' : ''); pEl.textContent = toy ? fmt(toy.price) : 'לתצוגה';
+    zEl.textContent = st.desc;
+    hEl.innerHTML = `<kbd>רווח</kbd> ארוך – ${st.on ? 'לכבות' : 'להפעיל'}` + (toy ? ' · <kbd>Enter</kbd> למוצר דומה ב-AliExpress' : '');
+  }
+}
+function updatePick() {
+  const t = findTarget();
+  if (keyOf(t) !== keyOf(target)) { holdT = 0; ringEl.style.display = 'none'; }
+  target = t;
+  highlight.visible = !!t;
+  if (t && t.slot) highlight.box.copy(t.slot.box).expandByScalar(.006);
+  else if (t) highlight.box.setFromObject(t.stand.g).expandByScalar(.01);
+  showInfo(t);
+}
+function interaction(dt, ctx) {
+  cam = ctx.camera; frameN++;
+  if (!added) { cam.parent.add(highlight); added = true; }
+  STORE.update(dt, cam.position);
+  const active = ctx.playing && !MALL.frozen;
+  if (active) {
+    if (frameN % 3 === 0) updatePick();
+    if (ctx.keys.Space && !spaceFired && target && target.stand) {
+      holdT += dt;
+      if (holdT > .1) { ringEl.style.display = 'block'; ringEl.style.setProperty('--p', Math.min(100, holdT / HOLD * 100) + '%'); }
+      if (holdT >= HOLD) {
+        spaceFired = true; ringEl.style.display = 'none';
+        target.stand.toggle();
+        MALL.toast(`${target.stand.name}: ${target.stand.on ? 'פועל' : 'כבוי'}`, 1.6);
+        showInfo(target);
+      }
+    }
+  } else { infoBox.style.display = 'none'; highlight.visible = false; ringEl.style.display = 'none'; }
+  return {};
+}
+addEventListener('keyup', e => {
+  if (e.code !== 'Space') return;
+  if (!spaceFired && target && target.slot && document.getElementById('overlay').style.display === 'none') MALL.toast('Enter – לעמוד המוצר ב-AliExpress', 1.8);
+  holdT = 0; spaceFired = false; ringEl.style.display = 'none';
+});
+addEventListener('keydown', e => {
+  if (STORE) STORE.audio();          // sound may only start after a key press or click
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && document.getElementById('overlay').style.display === 'none' && target) {
+    const url = target.slot ? target.slot.toy.url : (target.stand.toyId ? `https://he.aliexpress.com/item/${target.stand.toyId}.html` : null);
+    if (url) { e.preventDefault(); window.open(url, '_blank', 'noopener'); }
+  }
+});
+addEventListener('pointerdown', () => { if (STORE) STORE.audio(); });
+window.__toys = {
+  get STORE() { return STORE; }, get target() { return target; }, updatePick,
+  toggle(name) { const st = STORE.stands.find(s => s.name.includes(name)); st.toggle(); return st.on; },
+};
+
+startPage({
+  here: 'toys', spawn: { x: -15.2, z: 13, yaw: Math.PI / 2 },
+  build(scene, mall, ctx) {
+    MALL = mall;
+    STORE = buildToysStore(scene, { base: BASE, colliders: mall.colliders });
+    STORE.occluders.forEach(g => g.userData.fixture = true);
+    aimables = [STORE.fronts, ...STORE.stands.map(s => s.g), ...STORE.occluders];
+    scene.add(ctx.camera);   // the highlight box helper is added next to it
+  },
+  frame: (dt, ctx) => interaction(dt, ctx),
+});
+</script>
+</body>
+</html>
