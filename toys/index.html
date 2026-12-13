@@ -143,11 +143,13 @@ addEventListener('keyup', e => {
   if (!spaceFired && target && target.slot && document.getElementById('overlay').style.display === 'none') MALL.toast('Enter – לעמוד המוצר ב-AliExpress', 1.8);
   holdT = 0; spaceFired = false; ringEl.style.display = 'none';
 });
+// every AliExpress link goes through SHAMZE's own link generator, which turns it into the affiliate link (and counts the click)
+const affiliate = url => 'https://shamze.com/AliLinksGen.html?link=' + encodeURIComponent(url) + '&source=mall-toys';
 addEventListener('keydown', e => {
   if (STORE) STORE.audio();          // sound may only start after a key press or click
   if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && document.getElementById('overlay').style.display === 'none' && target) {
     const url = target.slot ? target.slot.toy.url : (target.stand.toyId ? `https://he.aliexpress.com/item/${target.stand.toyId}.html` : null);
-    if (url) { e.preventDefault(); window.open(url, '_blank', 'noopener'); }
+    if (url) { e.preventDefault(); window.open(affiliate(url), '_blank', 'noopener'); }
   }
 });
 addEventListener('pointerdown', () => { if (STORE) STORE.audio(); });
