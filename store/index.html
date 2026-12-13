@@ -538,12 +538,22 @@ function product(cat) {
   const [id, name, price, img] = L[i];
   return { id, name, price, img: img && 'https://img.zap.co.il/pics/' + img };
 }
+const tvs = [];
+// every TV on display: the remote turns it off / on, a thrown remote can break the screen
+function tvSetup(g, scr, scrMat) {
+  g.userData.tv = { scr, scrMat, broken: false }; tvs.push(g);
+  act(g, ['לכבות את הטלוויזיה', 'להדליק את הטלוויזיה'], on => {
+    const T = g.userData.tv; if (!T.scr) return;
+    if (T.broken) return repairTV(g);
+    blinkIR(); T.scr.material = on ? MAT.gloss : T.scrMat;
+  });
+}
 function tv(inch, x, y, z, parent = scene, ry = 0, stand = false) {
   const w = inch * .0221, h = inch * .0125;
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
   rbox(w + .02, h + .02, .035, .006, MAT.gloss, 0, 0, 0, g);
   const scr = mesh(new THREE.PlaneGeometry(w, h), pick(SCREEN_MATS), 0, 0, .0185, g, false), scrMat = scr.material;
-  act(g, ['לכבות את הטלוויזיה', 'להדליק את הטלוויזיה'], on => scr.material = on ? MAT.gloss : scrMat);
+  tvSetup(g, scr, scrMat);
   box(.08, .012, .005, MAT.silver, 0, -h / 2 - .004, .019, g, false);
   if (stand) { box(.06, .25, .05, MAT.darkSteel, 0, -h / 2 - .12, -.02, g); box(.5, .02, .25, MAT.darkSteel, 0, -h / 2 - .245, -.02, g); }
   real(g, product('tv' + inch));
@@ -980,6 +990,8 @@ function phone(parent, x, z, ry) {
     const ov = new THREE.Mesh(new THREE.PlaneGeometry(sz.x * .9, sz.y * .93), PHONE_SCREEN); ov.position.set(c.x, c.y, b.max.z + .0003); o.add(ov);
   } });
   g.userData.phone = p;
+  g.userData.tap = () => tween(p.rotation, { y: Math.round(p.rotation.y / Math.PI + 1) * Math.PI }, .5);
+  g.userData.tapHint = () => 'להפוך';
   const prod = product('phone');
   priceTag(prod.price, g, 0, .002, .09, -Math.PI / 2 + .3);
   real(g, prod);
@@ -1030,13 +1042,13 @@ const promo = new THREE.Group(); promo.position.set(4.2, .7, -6.2); scene.add(pr
 {
   let scr = null; const scrMat = SCREEN_MATS[2];
   real(promo, product('tv75'));
-  act(promo, ['לכבות את הטלוויזיה', 'להדליק את הטלוויזיה'], on => scr && (scr.material = on ? MAT.gloss : scrMat));
+  tvSetup(promo, null, scrMat);
   attachModel(promo, SF + 'tv.glb', { size: 1.66, fit: 'w', prep: o => {
     const disc = o.getObjectByName('Object_2'); disc.parent.remove(disc); // display platform from the original scene
     const b = new THREE.Box3().setFromObject(o.getObjectByName('Object_3'));
     const w = (b.max.x - b.min.x) * 1.004, h = w / 16 * 9.25;
     scr = new THREE.Mesh(new THREE.PlaneGeometry(w, h), scrMat);
-    scr.position.set(0, b.max.y + .02 - h / 2, b.max.z + .02); o.add(scr);
+    scr.position.set(0, b.max.y + .02 - h / 2, b.max.z + .02); o.add(scr); promo.userData.tv.scr = scr;
   } });
 }
 const ped = box(1.0, .7, .6, MAT.gloss, 4.2, .35, -6.25); solid(ped);
@@ -1161,6 +1173,7 @@ function updateMusic() {
 const gameTex = canvasTex(SW, SH, () => {}); gameTex.generateMipmaps = false; gameTex.minFilter = THREE.LinearFilter;
 const GAME_MAT = new THREE.MeshBasicMaterial({ map: gameTex, toneMapped: false });
 const gameTV = tv(55, 6.2, 1.72, -4.45, scene, Math.PI);
+tvs.splice(tvs.indexOf(gameTV), 1); delete gameTV.userData.tv; // the console's screen plays the game instead
 box(.07, 1.4, .07, MAT.darkSteel, 6.2, .7, -4.42); box(.6, .02, .4, MAT.darkSteel, 6.2, .01, -4.42);
 solid(gameTV);
 gameTV.children[1].material = GAME_MAT;
@@ -1218,7 +1231,337 @@ function drawGame(t) {
   if (!G.playing && Math.floor(t * 1.5) % 2) textCanvas(g, 'דמו · החזיקו רווח כדי לשחק', SW / 2, SH - 16, 14, '#ffd60a', 800);
   gameTex.needsUpdate = true;
 }
+/* ================= toys: a Dyson you can take and vacuum the store with, a TV remote you can use or throw ================= */
+const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _t3 = new THREE.Vector3(), _fw = new THREE.Vector3(), _rt = new THREE.Vector3();
+function sfx() { ensureAudio(); return listener.context; }
+function noiseBuf(ctx, secs) { const b = ctx.createBuffer(1, ctx.sampleRate * secs, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+// top of whatever the point is above (counters, shelves), else the floor
+function groundAt(x, z, fromY) {
+  let gy = 0;
+  for (const b of colliders) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && fromY >= b.max.y - .02) gy = Math.max(gy, b.max.y);
+  return gy;
+}
+
+// ---------- Dyson stand at the end of the home-goods shelf ----------
+const DY = { held: false, on: false, count: 0, sx: -5.6, sz: 3.56 };
+const dyProd = zapProd(1155846, 'שואב אבק עומד Dyson V12 Detect Slim Absolute', 1670, '3/2/4/4/97334423c.gif');
+const dyStand = new THREE.Group(); dyStand.position.set(DY.sx, 0, DY.sz); scene.add(dyStand);
+{
+  const panel = box(.9, 1.95, .12, std(0x2a2a2d, .55), 0, .975, .06, dyStand); solid(panel);
+  box(.9, .06, .42, std(0x1c1c1e, .4), 0, .03, .27, dyStand);                                   // low plinth
+  const hdr = new THREE.Mesh(new THREE.PlaneGeometry(.84, .3), new THREE.MeshBasicMaterial({ map: canvasTex(512, 184, (g, w, h) => {
+    g.fillStyle = '#111'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '700 92px system-ui, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr'; g.fillText('dyson', w / 2, h * .42);
+    textCanvas(g, 'V12 Detect Slim · קחו ונסו לשאוב!', w / 2, h * .82, 30, '#f2c200', 700);
+  }), toneMapped: false }));
+  hdr.position.set(0, 1.78, .121); dyStand.add(hdr);
+  box(.12, .05, .06, MAT.darkSteel, 0, 1.36, .15, dyStand);                                      // wall dock
+  priceTag(dyProd.price, dyStand, .3, .06, .4);
+  real(dyStand, dyProd);
+}
+// the vacuum itself: body at the handle, wand along +Z (stretched to reach the floor head)
+const NICKEL = std(0xb7babf, .28, .85), DYYEL = std(0xf2c200, .35, .2), DYDARK = std(0x2b2c30, .5, .3);
+const vac = new THREE.Group(); scene.add(vac);
+const cylZ = (r1, r2, len, mat, x, y, z, parent) => { const m = mesh(new THREE.CylinderGeometry(r1, r2, len, 24), mat, x, y, z, parent); m.rotation.x = Math.PI / 2; return m; };
+cylZ(.042, .042, .13, NICKEL, 0, 0, 0, vac);                                                       // motor
+cylZ(.044, .044, .025, DYYEL, 0, 0, -.06, vac);                                                    // rear filter cap
+// like the real V-series: pistol grip hangs under the motor, battery at its bottom, clear bin in front in line with the wand
+const bin = cylZ(.05, .05, .16, MAT.glass, 0, -.02, .14, vac);                                    // clear bin
+cylZ(.03, .03, .16, NICKEL, 0, -.02, .14, vac);                                                    // cyclone shroud
+const dust = cylZ(.047, .047, .16, std(0x8f8578, .95), 0, -.02, .14, vac); dust.scale.y = .02;    // what you've collected
+box(.024, .11, .028, DYDARK, 0, -.075, -.025, vac).rotation.x = -.3;                              // grip, under the motor
+box(.014, .028, .016, std(0x7a3fa8, .4), 0, -.06, .005, vac);                                      // trigger
+box(.038, .04, .08, DYDARK, 0, -.135, -.005, vac);                                                 // battery under the grip
+const lcdTex = canvasTex(64, 64, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); });
+const lcd = new THREE.Mesh(new THREE.PlaneGeometry(.04, .04), new THREE.MeshBasicMaterial({ map: lcdTex, toneMapped: false }));
+lcd.position.set(0, 0, -.074); lcd.rotation.y = Math.PI; vac.add(lcd);
+const wandG = new THREE.Group(); wandG.position.z = .22; vac.add(wandG);
+const wandGeo = new THREE.CylinderGeometry(.017, .017, 1, 16); wandGeo.translate(0, .5, 0); wandGeo.rotateX(Math.PI / 2);
+mesh(wandGeo, NICKEL, 0, -.02, 0, wandG);
+// floor head (Laser Slim Fluffy) with the green laser
+const head = new THREE.Group(); scene.add(head);
+box(.25, .045, .07, DYDARK, 0, .03, 0, head);
+const roller = mesh(new THREE.CylinderGeometry(.026, .026, .24, 16), std(0x6b1f2a, .95), 0, .028, .045, head); roller.rotation.z = Math.PI / 2;
+box(.05, .05, .05, DYYEL, 0, .06, -.02, head);
+const laser = new THREE.Mesh(new THREE.PlaneGeometry(.9, .8), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#39ff6a';
+  for (let i = 1; i <= 10; i++) { g.globalAlpha = .05; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2 - i * 6.4, 0); g.lineTo(w / 2 + i * 6.4, 0); g.closePath(); g.fill(); }
+}), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+laser.rotation.set(-Math.PI / 2, 0, Math.PI); laser.position.set(0, .006, .47); laser.visible = false; head.add(laser); // apex at the head, fanning out ahead
+function placeVac(hx, hy, hz, px, pz, yaw) {
+  vac.position.set(hx, hy, hz); _t1.set(px, .07, pz); vac.lookAt(_t1);
+  wandG.scale.z = Math.max(.2, vac.position.distanceTo(_t1) - .22);
+  head.position.set(px, 0, pz); head.rotation.y = yaw;
+}
+const dockVac = () => placeVac(DY.sx, 1.33, DY.sz + .2, DY.sx, DY.sz + .3, 0);
+dockVac();
+function drawLcd() {
+  const g = lcdTex.userData.ctx; g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64);
+  if (DY.on) {
+    const c = DY.count, bars = [c * .5, c * .3, c * .15, c * .05].map(v => Math.min(1, v / 4000 + .05));
+    ['#ff4d4d', '#ffb02e', '#ffe14d', '#4fc3ff'].forEach((col, i) => { g.fillStyle = col; g.fillRect(6 + i * 14, 40 - bars[i] * 26, 10, bars[i] * 26); });
+    g.fillStyle = '#fff'; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.fillText(c > 9999 ? Math.round(c / 1000) + 'k' : String(c), 32, 56);
+  }
+  lcdTex.needsUpdate = true;
+}
+let vacSnd = null;
+function vacSound(on) {
+  const ctx = sfx(), t = ctx.currentTime;
+  if (!vacSnd) {
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf(ctx, 2); n.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = .6;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 200; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; const og = ctx.createGain(); og.gain.value = .12;
+    const g = ctx.createGain(); g.gain.value = 0;
+    n.connect(bp); bp.connect(g); o.connect(lp); lp.connect(og); og.connect(g); g.connect(ctx.destination); n.start(); o.start();
+    vacSnd = { g, o, bp };
+  }
+  vacSnd.g.gain.cancelScheduledValues(t); vacSnd.g.gain.setTargetAtTime(on ? .2 : 0, t, on ? .2 : .12);
+  vacSnd.o.frequency.setTargetAtTime(on ? 560 : 200, t, .35);
+}
+act(dyStand, ['לקחת ולשאוב בחנות', 'להחזיר לעמדה'], on => {
+  DY.held = on; holding = on ? dyStand : null;
+  if (!on) { DY.on = false; laser.visible = false; vacSound(false); dockVac(); drawLcd(); }
+  vacHud.style.display = on ? 'block' : 'none'; updateVacHud();
+});
+dyStand.userData.tap = () => { DY.on = !DY.on; laser.visible = DY.on; vacSound(DY.on); drawLcd(); };
+dyStand.userData.tapHint = () => DY.on ? 'לכבות' : 'להפעיל';
+const vacHud = document.createElement('div');
+vacHud.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(17,17,17,.82);color:#fff;font:600 14px system-ui;padding:7px 16px;border-radius:20px;display:none;direction:rtl;z-index:5;pointer-events:none';
+document.body.appendChild(vacHud);
+
+// dirt on the floor around the store (the Dyson eats it; the count goes up on the vacuum's screen)
+const DIRT_SPOTS = [[-6.95, -2.2], [-6.95, 1.6], [-4.25, -.4], [-4.25, 2.6], [-1, -3.4], [-.6, 2.2], [4.2, -1], [3, 3.2], [8.6, -1.5], [-9.6, 3.6]];
+const PS = 1.2, PX = 128, CELL = 8, NC = PX / CELL;
+const patches = DIRT_SPOTS.map(([x, z]) => {
+  const tex = canvasTex(PX, PX, () => {});
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(PS, PS), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6.28; m.position.set(x, .004, z); scene.add(m);
+  return { x, z, m, tex, grid: new Float32Array(NC * NC), total: 0, left: 0 };
+});
+function drawDirt(P) {
+  const g = P.tex.userData.ctx; g.clearRect(0, 0, PX, PX); P.grid.fill(0);
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 62 + PX / 2;
+  const add = (x, y, w) => { const c = Math.floor(y / CELL) * NC + Math.floor(x / CELL); if (c >= 0 && c < P.grid.length) P.grid[c] += w; };
+  for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(110,96,80,.07)'; g.beginPath(); g.arc(gauss(), gauss(), 8 + Math.random() * 18, 0, 7); g.fill(); }
+  for (let i = 0; i < 1100; i++) {
+    const x = gauss(), y = gauss(), s = .7 + Math.random() * 1.3; if (x < 1 || y < 1 || x > PX - 2 || y > PX - 2) continue;
+    g.globalAlpha = .55 + Math.random() * .4; g.fillStyle = pick(['#6b5d4f', '#8a7c6a', '#4a4038', '#a89a86', '#3b342e']); g.fillRect(x, y, s, s); add(x, y, 1);
+  }
+  for (let i = 0; i < 28; i++) {
+    const x = gauss(), y = gauss(); if (x < 4 || y < 4 || x > PX - 4 || y > PX - 4) continue;
+    g.globalAlpha = .9; g.fillStyle = pick(['#c9a46a', '#b8894f', '#e0c48f']); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2 + Math.random() * 2, y + Math.random() * 2); g.lineTo(x + Math.random() * 2, y + 2 + Math.random() * 2); g.fill(); add(x, y, 4);
+  }
+  g.strokeStyle = '#5a5550'; g.lineWidth = .7;
+  for (let i = 0; i < 6; i++) { const x = gauss(), y = gauss(); g.globalAlpha = .7; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (Math.random() - .5) * 14, y + (Math.random() - .5) * 14, x + (Math.random() - .5) * 18, y + (Math.random() - .5) * 18); g.stroke(); add(x, y, 6); }
+  g.globalAlpha = 1; P.total = P.left = P.grid.reduce((a, b) => a + b, 0); P.tex.needsUpdate = true;
+}
+patches.forEach(drawDirt);
+let dirtTotal = patches.reduce((a, P) => a + P.total, 0), cleanDone = false;
+function updateVacHud() {
+  const left = patches.reduce((a, P) => a + P.left, 0), pct = Math.round((1 - left / dirtTotal) * 100);
+  vacHud.innerHTML = cleanDone ? '✨ החנות מבריקה! תודה על העזרה' : `🌀 Dyson ${DY.on ? '· שואב' : '· כבוי (רווח קצר להפעלה)'} · ניקית ${pct}% · ${DY.count.toLocaleString('he-IL')} חלקיקים`;
+}
+function cleanAt(hx, hz) {
+  const r = .15 / PS * PX; let got = 0;
+  for (const P of patches) {
+    if (!P.left) continue;
+    // into the patch's canvas space (undo the plane's rotation)
+    const dx = hx - P.x, dz = hz - P.z, a = P.m.rotation.z, lx = dx * Math.cos(a) - dz * Math.sin(a), ly = -(dx * Math.sin(a) + dz * Math.cos(a));
+    const cx = (lx / PS + .5) * PX, cy = (.5 - ly / PS) * PX;
+    if (cx < -r || cy < -r || cx > PX + r || cy > PX + r) continue;
+    const g = P.tex.userData.ctx; g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; P.tex.needsUpdate = true;
+    for (let j = 0; j < NC; j++) for (let i = 0; i < NC; i++) {
+      const c = j * NC + i; if (!P.grid[c]) continue;
+      if (Math.hypot((i + .5) * CELL - cx, (j + .5) * CELL - cy) < r) { got += P.grid[c]; P.left -= P.grid[c]; P.grid[c] = 0; }
+    }
+  }
+  return got;
+}
+function updateDyson(dt) {
+  if (!DY.held) return;
+  camera.getWorldDirection(_fw); _fw.y = 0; _fw.normalize(); _rt.crossVectors(_fw, UP).normalize();
+  const c = camera.position, px = c.x + _fw.x * 1.15 + _rt.x * .08, pz = c.z + _fw.z * 1.15 + _rt.z * .08;
+  placeVac(c.x + _rt.x * .2 + _fw.x * .55, c.y - .62, c.z + _rt.z * .2 + _fw.z * .55, px, pz, Math.atan2(_fw.x, _fw.z));
+  if (!DY.on) return;
+  roller.rotation.x += dt * 40;
+  const got = cleanAt(px + _fw.x * .05, pz + _fw.z * .05);
+  if (got) {
+    DY.count += Math.round(got * (30 + Math.random() * 15)); dust.scale.y = Math.min(.95, .02 + DY.count / 60000);
+    if (vacSnd) { const t = vacSnd.o.context.currentTime; vacSnd.bp.frequency.setTargetAtTime(1900, t, .02); vacSnd.bp.frequency.setTargetAtTime(1100, t + .12, .1); }
+    const left = patches.reduce((a, P) => a + P.left, 0);
+    if (!cleanDone && left / dirtTotal < .03) {
+      cleanDone = true; patches.forEach(P => { P.tex.userData.ctx.clearRect(0, 0, PX, PX); P.tex.needsUpdate = true; P.left = 0; });
+      const dani = npcs.find(n => n.role === 'sales'); if (dani) talk(dani, 'וואו, החנות מבריקה! תודה 🙌', 3.5);
+      setTimeout(() => { patches.forEach(drawDirt); dirtTotal = patches.reduce((a, P) => a + P.total, 0); cleanDone = false; updateVacHud(); }, 45000);
+    }
+  }
+  if (frame % 6 === 0) { drawLcd(); updateVacHud(); }
+}
+
+// ---------- TV remote on a little pedestal in front of the TV wall ----------
+const rmStand = new THREE.Group(); rmStand.position.set(-2.5, 0, -6.7); scene.add(rmStand);
+// easy to spot from across the store: yellow column, white tray (the black remote shows up on it), upright sign
+const RM_YEL = std(0xffc400, .45);
+box(.34, .02, .34, MAT.darkSteel, 0, .01, 0, rmStand);
+solid(box(.07, .95, .07, RM_YEL, 0, .485, 0, rmStand));
+rbox(.3, .03, .2, .01, std(0xf4f4f2, .35), 0, .975, 0, rmStand);
+box(.012, .55, .012, MAT.darkSteel, -.13, 1.26, -.08, rmStand, false);
+{ const sg = sign('שלט · כבו או שברו', .5, .14, '#111', '#ffc400'); sg.position.set(-.13, 1.6, -.08); rmStand.add(sg); }
+const remote = new THREE.Group(); rmStand.add(remote);
+const REMOTE_HOME = { p: [0, .996, -.01], r: [0, .35, 0] };
+remote.position.set(...REMOTE_HOME.p); remote.rotation.set(...REMOTE_HOME.r);
+rbox(.048, .018, .19, .008, std(0x161618, .45), 0, 0, 0, remote);
+{
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(.042, .17), new THREE.MeshStandardMaterial({ roughness: .5, map: canvasTex(64, 256, (g, w, h) => {
+    g.fillStyle = '#161618'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e02424'; g.beginPath(); g.arc(w * .25, 18, 7, 0, 7); g.fill();
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { g.fillStyle = '#3a3c40'; g.beginPath(); g.roundRect(8 + c * 17, 40 + r * 16, 13, 10, 3); g.fill(); }
+    g.fillStyle = '#2f3134'; g.beginPath(); g.arc(w / 2, 135, 18, 0, 7); g.fill(); g.fillStyle = '#4a4d52'; g.beginPath(); g.arc(w / 2, 135, 7, 0, 7); g.fill();
+    ['#e53935', '#43a047', '#fdd835', '#1e88e5'].forEach((col, i) => { g.fillStyle = col; g.fillRect(6 + i * 14, 168, 10, 6); });
+    for (let r = 0; r < 2; r++) { g.fillStyle = '#3a3c40'; g.beginPath(); g.roundRect(8, 186 + r * 20, 16, 14, 4); g.fill(); g.beginPath(); g.roundRect(40, 186 + r * 20, 16, 14, 4); g.fill(); }
+    g.fillStyle = '#ffc400'; g.font = '700 10px system-ui'; g.textAlign = 'center'; g.fillText('SHAMZE', w / 2, 244);
+  }) }));
+  keys.rotation.x = -Math.PI / 2; keys.position.y = .0092; remote.add(keys);
+}
+const irLed = mesh(new THREE.SphereGeometry(.005, 8, 6), new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), 0, .004, -.096, remote, false);
+info(remote, 'שלט רחוק לטלוויזיה', null); remote.userData.info.sub = 'כוונו לטלוויזיה · F לזרוק';
+const RS = { vel: new THREE.Vector3(), spin: new THREE.Vector3(), flying: false };
+const stopTweens = o => { for (let i = anims.length - 1; i >= 0; i--) if (anims[i].obj === o.position || anims[i].obj === o.rotation) anims.splice(i, 1); };
+act(remote, ['להרים את השלט', 'להחזיר את השלט למעמד'], on => {
+  stopTweens(remote); delete remote.userData.center;
+  if (on) { holding = remote; camera.attach(remote); tween(remote.position, { x: .15, y: -.17, z: -.38 }, .45); tween(remote.rotation, { x: .35, y: 0, z: 0 }, .45); }
+  else {
+    holding = null; rmStand.attach(remote);
+    tween(remote.position, { x: REMOTE_HOME.p[0], y: REMOTE_HOME.p[1], z: REMOTE_HOME.p[2] }, .5);
+    tween(remote.rotation, { x: 0, y: REMOTE_HOME.r[1], z: 0 }, .5);
+  }
+});
+const blinkIR = () => { irLed.material.emissiveIntensity = 3; setTimeout(() => irLed.material.emissiveIntensity = 0, 140); };
+function throwRemote() {
+  stopTweens(remote); remote.userData.act.on = false; holding = null;
+  scene.attach(remote); camera.getWorldDirection(_t1);
+  RS.vel.copy(_t1).multiplyScalar(11).add(_t2.set(0, 1.2, 0));
+  RS.spin.set((Math.random() - .5) * 18, (Math.random() - .5) * 10, (Math.random() - .5) * 14);
+  RS.flying = true; remote.userData.noPick = true; delete remote.userData.center;
+  updatePick();
+}
+// every TV on display (not the console's game screen): picks up which one the remote points at
+const tvRay = new THREE.Raycaster();
+function aimTV() {
+  tvRay.setFromCamera(CENTER, camera); tvRay.far = 30;
+  const hit = tvRay.intersectObjects(tvs, true)[0];
+  let o = hit && hit.object; while (o && !o.userData.tv) o = o.parent; return o || null;
+}
+function canAct(o) {
+  const a = o && o.userData.act; if (!a) return false;
+  if (o.userData.npc) return !!npcVerb(o.userData.npc);
+  if (o === dyStand && DY.carrier) return false;
+  const T = o.userData.tv; return !T || T.broken || holding === remote;
+}
+function brokenTex(T, uv) {
+  const src = T.scrMat.map && T.scrMat.map.userData.canvas;
+  return canvasTex(512, 288, (g, w, h) => {
+    g.fillStyle = '#050506'; g.fillRect(0, 0, w, h);
+    if (src) { g.globalAlpha = .4; g.drawImage(src, 0, 0, w, h); g.globalAlpha = 1; }
+    const cx = uv.x * w, cy = (1 - uv.y) * h;
+    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(0,0,0,${.55 + Math.random() * .4})`; g.beginPath(); g.ellipse(cx + (Math.random() - .5) * 140, cy + (Math.random() - .5) * 90, 20 + Math.random() * 70, 14 + Math.random() * 50, Math.random() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 12; i++) { g.globalAlpha = .5 + Math.random() * .45; g.fillStyle = pick(['#ff2bd6', '#2bff6a', '#2bb8ff', '#ffffff', '#ffe14d']); g.fillRect(Math.random() * w, 0, 1 + Math.random() * 3, h); }
+    g.globalAlpha = 1; g.strokeStyle = 'rgba(235,240,255,.85)'; g.lineWidth = 1.3;
+    const crack = (x, y, a, len, depth) => {
+      const n = 6 + (Math.random() * 6 | 0); g.beginPath(); g.moveTo(x, y);
+      for (let i = 0; i < n; i++) {
+        a += (Math.random() - .5) * .6; x += Math.cos(a) * len / n; y += Math.sin(a) * len / n; g.lineTo(x, y);
+        if (depth < 2 && Math.random() < .22) { g.stroke(); crack(x, y, a + (Math.random() - .5) * 1.5, len * .45, depth + 1); g.beginPath(); g.moveTo(x, y); }
+      }
+      g.stroke();
+    };
+    for (let i = 0; i < 16; i++) crack(cx, cy, i / 16 * 6.28 + Math.random() * .3, 120 + Math.random() * 280, 0);
+    for (const r of [10, 24, 44]) { g.beginPath(); for (let k = 0; k <= 12; k++) { const a = k / 12 * 6.28, rr = r * (.8 + Math.random() * .4); k ? g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : g.moveTo(cx + rr, cy); } g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
+  });
+}
+function crashSound() {
+  const ctx = sfx(), t = ctx.currentTime, len = ctx.sampleRate * 1.2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * (i < ctx.sampleRate * .03 ? 1 : .55);
+  const s = ctx.createBufferSource(); s.buffer = buf; const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1700; const v = ctx.createGain(); v.gain.value = .55;
+  s.connect(f); f.connect(v); v.connect(ctx.destination); s.start(t);
+  const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(40, t + .15);
+  og.gain.setValueAtTime(.6, t); og.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + .3);
+  for (let i = 0; i < 10; i++) {
+    const tt = t + .06 + Math.random() * .8, o2 = ctx.createOscillator(), g2 = ctx.createGain(); o2.frequency.value = 3000 + Math.random() * 4500;
+    g2.gain.setValueAtTime(.0001, tt); g2.gain.linearRampToValueAtTime(.07, tt + .003); g2.gain.exponentialRampToValueAtTime(.0001, tt + .12);
+    o2.connect(g2); g2.connect(ctx.destination); o2.start(tt); o2.stop(tt + .15);
+  }
+}
+const SHARD_MAT = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: .08, metalness: .5, side: THREE.DoubleSide }), shards = [];
+function breakTV(g, hit, n) {
+  const T = g.userData.tv; T.broken = true;
+  T.scr.material = new THREE.MeshBasicMaterial({ map: brokenTex(T, hit.uv || { x: .5, y: .5 }), toneMapped: false });
+  const a = g.userData.act; a.on = false; a.verbs = ['לתקן את המסך', 'לתקן את המסך'];
+  crashSound();
+  for (let i = 0; i < 28; i++) {
+    const s = new THREE.Mesh(new THREE.CircleGeometry(.008 + Math.random() * .028, 3), SHARD_MAT); s.position.copy(hit.point).addScaledVector(n, .02); scene.add(s);
+    shards.push({ m: s, v: new THREE.Vector3((Math.random() - .5) * 2.2, Math.random() * 1.6, (Math.random() - .5) * 2.2).addScaledVector(n, .8 + Math.random() * 1.6),
+      r: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20), life: 12 + Math.random() * 4, rest: false });
+  }
+  const dani = npcs.find(x => x.role === 'sales');
+  if (dani) setTimeout(() => talk(dani, pick(['היי! מי שבר את הטלוויזיה?!', 'אוי לא… זה עולה כסף! 😱', 'זה נכנס לחשבון שלך 😅']), 3.2), 450);
+}
+function repairTV(g) {
+  const T = g.userData.tv; T.broken = false; T.scr.material.map.dispose(); T.scr.material.dispose(); T.scr.material = T.scrMat;
+  const a = g.userData.act; a.on = false; a.verbs = ['לכבות את הטלוויזיה', 'להדליק את הטלוויזיה'];
+}
+const _prev = new THREE.Vector3(), _seg = new THREE.Vector3(), _n = new THREE.Vector3();
+function updateRemote(dt) {
+  for (let i = shards.length - 1; i >= 0; i--) {
+    const s = shards[i], p = s.m.position;
+    if (!s.rest) {
+      const gy = groundAt(p.x, p.z, p.y) + .004;
+      s.v.y -= 9.8 * dt; p.addScaledVector(s.v, dt); s.m.rotation.x += s.r.x * dt; s.m.rotation.y += s.r.y * dt;
+      if (p.y <= gy) { p.y = gy; s.rest = true; s.m.rotation.set(-Math.PI / 2, 0, Math.random() * 6); }
+    }
+    s.life -= dt; if (s.life < 1) s.m.scale.setScalar(Math.max(.01, s.life));
+    if (s.life <= 0) { scene.remove(s.m); s.m.geometry.dispose(); shards.splice(i, 1); }
+  }
+  if (!RS.flying) return;
+  const p = remote.position; _prev.copy(p);
+  RS.vel.y -= 9.8 * dt; p.addScaledVector(RS.vel, dt);
+  remote.rotation.x += RS.spin.x * dt; remote.rotation.y += RS.spin.y * dt; remote.rotation.z += RS.spin.z * dt;
+  // TVs: a ray along this frame's path, so a fast throw can't pass through the thin screen
+  _seg.subVectors(p, _prev); const len = _seg.length();
+  if (len > 1e-5) {
+    tvRay.set(_prev, _seg.normalize()); tvRay.far = len + .04;
+    const hit = tvRay.intersectObjects(tvs, true)[0];
+    if (hit) {
+      let g = hit.object; while (g && !g.userData.tv) g = g.parent;
+      _n.copy(hit.face ? hit.face.normal : _seg).transformDirection(hit.object.matrixWorld); if (_n.dot(_seg) > 0) _n.negate();
+      if (g && hit.object === g.userData.tv.scr && !g.userData.tv.broken && RS.vel.length() > 4) breakTV(g, hit, _n.clone());
+      p.copy(hit.point).addScaledVector(_n, .03); RS.vel.reflect(_n).multiplyScalar(.25);
+    }
+  }
+  for (const n of npcs) {
+    const q = n.g.position;
+    if (Math.hypot(p.x - q.x, p.z - q.z) < .3 && p.y < n.height) {
+      talk(n, pick(['איי!', 'היי! מה זה?!', 'זהירות!']), 1.8);
+      p.x = _prev.x; p.z = _prev.z; RS.vel.x *= -.3; RS.vel.z *= -.3; break;
+    }
+  }
+  const lx = W / 2 - .03, lz = D / 2 - .03;
+  if (Math.abs(p.x) > lx) { p.x = Math.sign(p.x) * lx; RS.vel.x *= -.3; }
+  if (Math.abs(p.z) > lz) { p.z = Math.sign(p.z) * lz; RS.vel.z *= -.3; }
+  if (p.y > H - .05) { p.y = H - .05; RS.vel.y *= -.3; }
+  for (const b of colliders) if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y < b.max.y && p.y > b.min.y - .05 && _prev.y < b.max.y - .02) {
+    p.x = _prev.x; p.z = _prev.z; RS.vel.x *= -.3; RS.vel.z *= -.3; break;
+  }
+  const gy = groundAt(p.x, p.z, _prev.y) + .009;
+  if (p.y <= gy) {
+    p.y = gy; RS.vel.y = RS.vel.y < -1.5 ? -RS.vel.y * .3 : 0; RS.vel.x *= .7; RS.vel.z *= .7; RS.spin.multiplyScalar(.5);
+    if (RS.vel.length() < .35) { RS.flying = false; remote.rotation.set(0, remote.rotation.y, 0); remote.userData.noPick = false; delete remote.userData.center; }
+  }
+}
+function updateToys(dt) { updateDyson(dt); updateRemote(dt); }
+
 function updateLiving(dt, t) {
+  updateToys(dt);
   updateRobots(dt); updateMusic(); updateGame(dt); microwaves.forEach(f => f(dt));
   if (frame % 2 === 1) drawGame(t);
 }
@@ -1419,12 +1762,13 @@ addEventListener('keydown', e => {
     if (e.code !== 'Escape') { e.preventDefault(); return; }
   }
   // Enter on a product: open its page on shamze.com in a new tab
-  if (playing && !e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter') && openProduct(holding || target)) { e.preventDefault(); return; }
+  if (playing && !e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter') && openProduct(target)) { e.preventDefault(); return; }
+  if (playing && !e.repeat && e.code === 'KeyF' && holding === remote) { throwRemote(); return; }
   keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (e.code === 'Escape') setPlaying(false); if (e.code === 'KeyQ') { hq = !hq; ao.enabled = hq; } });
 addEventListener('keyup', e => {
   keys[e.code] = false;
   if (e.code === 'Space') {
-    if (!spaceFired && holding && holdT < HOLD) { const p = holding.userData.phone; tween(p.rotation, { y: Math.round(p.rotation.y / Math.PI + 1) * Math.PI }, .5); } // short tap: flip phone
+    if (!spaceFired && holding && holdT < HOLD && holding.userData.tap) holding.userData.tap(); // short tap: flip the phone / switch the Dyson on
     holdT = 0; spaceFired = false; ringEl.style.display = 'none';
   }
 });
@@ -1435,7 +1779,10 @@ addEventListener('resize', () => {
 
 function blocked(x, z) {
   if (x < -W / 2 + R || x > W / 2 - R || z < -D / 2 + R || z > D / 2 - R) return true;
-  for (const n of npcs) if (Math.hypot(x - n.g.position.x, z - n.g.position.z) < R + NPC_R) return true;
+  for (const n of npcs) {
+    const q = n.g.position, nd = Math.hypot(x - q.x, z - q.z);
+    if (nd < R + NPC_R && nd < Math.hypot(camera.position.x - q.x, camera.position.z - q.z)) return true;
+  }
   for (const b of colliders) {
     if (b.max.y < .3 || b.min.y > 1.8) continue;
     if (x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R) return true;
@@ -1455,11 +1802,16 @@ scene.add(camera); // so a held phone (child of the camera) is rendered
 const _box = new THREE.Box3();
 // what is the player looking at? 1) exact ray from the screen center, 2) otherwise the nearest product
 // in a narrow cone in front (lets you choose low items like phones without looking down)
+let _rp = null, _rpN = -1;
+const rayPickables = () => (_rpN === pickables.length ? _rp : (_rpN = pickables.length, _rp = pickables.filter(p => !p.userData.npcH)));
 function findTarget() {
   ray.setFromCamera(CENTER, camera);
-  const hit = ray.intersectObjects(pickables, true)[0];
+  // people are picked by distance + angle (ray-testing animated characters costs ~10 ms), everything else by the ray
+  const hit = ray.intersectObjects(rayPickables(), true)[0], nb = aimNPC();
+  if (nb && (!hit || nb.userData.aimDist < hit.distance)) return nb;
   let o = hit && hit.object;
   while (o && !o.userData.info) o = o.parent;
+  if (o && o.userData.noPick) o = null;
   if (o && !(o.isInstancedMesh && pickNear(1.6))) return o;
   return pickNear(2.2) || o;
 }
@@ -1467,8 +1819,8 @@ function pickNear(maxDist) {
   camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
   let best = null, bestScore = 1e9;
   for (const p of pickables) {
-    if (p.isInstancedMesh) continue;
-    const c = p.userData.center || (p.userData.center = _box.setFromObject(p).getCenter(new THREE.Vector3()));
+    if (p.isInstancedMesh || p.userData.noPick || p.userData.npcH) continue;
+    const c = p.userData.npcH ? _t1.set(p.position.x, 1, p.position.z) : p.userData.center || (p.userData.center = _box.setFromObject(p).getCenter(new THREE.Vector3()));
     const dx = c.x - camera.position.x, dz = c.z - camera.position.z, dist = Math.hypot(dx, dz);
     if (dist > maxDist || dist < .15) continue;
     const ang = Math.acos(Math.min(1, (dx * fwd.x + dz * fwd.z) / dist));
@@ -1492,9 +1844,9 @@ function openProduct(o) {
   return true;
 }
 function updatePick() {
-  const o = holding || findTarget();
+  const o = holding === remote ? (aimNPC() || aimTV() || remote) : holding === dyStand ? (aimNPC() || dyStand) : (holding || findTarget());
   if (o !== target) { target = o; holdT = 0; }
-  highlight.visible = !!o && !o.isInstancedMesh && !holding;
+  highlight.visible = !!o && !o.isInstancedMesh && o !== holding;
   if (highlight.visible) highlight.box.copy(boxOf(o)); // follows opening doors
   const inf = o && o.userData.info;
   if (inf) {
@@ -1508,7 +1860,10 @@ function updatePick() {
     zEl.style.display = pr ? 'block' : 'none';
     if (pr) zEl.textContent = `מחיר השוואה בזאפ · דגם ${pr.id}`;
     const a = o.userData.act, isProd = !!productQuery(o), parts = [];
-    if (a) parts.push(`<kbd>רווח</kbd> ${a.on ? a.verbs[1] : a.verbs[0]}` + (holding ? ' · לחיצה קצרה – להפוך' : ''));
+    const verb = a && (a.on ? a.verbs[1] : a.verbs[0]), tapHint = o === holding && o.userData.tapHint;
+    if (canAct(o)) parts.push(tapHint ? `<kbd>רווח</kbd> ${tapHint()} · ארוך – ${verb}` : `<kbd>רווח</kbd> ${verb}`);
+    else if (o.userData.tv) parts.push('קחו את השלט מהעמדה כדי לכבות');
+    if (holding === remote) parts.push('<kbd>F</kbd> לזרוק');
     if (isProd) parts.push('<kbd>Enter</kbd> לפרטים');
     hintEl.style.display = parts.length ? 'block' : 'none';
     hintEl.innerHTML = parts.join(' · ');
@@ -1516,9 +1871,7 @@ function updatePick() {
 }
 function interact(o) {
   const a = o.userData.act; a.on = !a.on; a.fn(a.on);
-  if (o.userData.phone && !holding) target = null; // re-evaluate after putting the phone back
-  if (highlight.visible && !holding) highlight.box.copy(boxOf(o));
-  highlight.visible = !holding && highlight.visible;
+  if (!holding) target = null; // re-evaluate after putting something back
   updatePick();
 }
 
@@ -1620,7 +1973,7 @@ async function initNPCs() {
     return out;
   })();
   buildNav();
-  const make = ({ who, height = 1.75, x, z, yaw = 0, role, label, sub, look = null }) => {
+  const make = ({ who, height = 1.75, x, z, yaw = 0, role, label, sub, name, look = null }) => {
     const src = MODEL[who], model = SkeletonUtils.clone(src), clips = clipsFor(who);
     const baseH = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()).y;
     model.scale.multiplyScalar(height / baseH);
@@ -1645,10 +1998,9 @@ async function initNPCs() {
     const n = { g, mixer, idle, walk, talkA, talkW: 0, role, height, homeYaw: yaw, walkW: 0, state: 'idle', wait: 1 + Math.random() * 4,
       path: [], cur: null, stuck: 0, bubble, say: '', sayT: 0, drop, aimW: 0, aimT: new THREE.Vector3(), take: null };
     model.traverse(o => { if (!o.isBone) return; if (/RightArm$/.test(o.name)) n.arm = o; else if (/RightForeArm$/.test(o.name)) n.fore = o; else if (/RightHand$/.test(o.name)) n.hand = o; });
-    if (label) {
-      info(g, label, null); g.userData.info.sub = sub;
-      act(g, ['לדבר', 'לדבר'], () => talk(n, role === 'sales' ? SALES_LINES[(n.line = ((n.line ?? 0) + 1) % SALES_LINES.length)] : 'תודה שקניתם ב־SHAMZE STORE! 🛍️'));
-    }
+    n.name = name; info(g, label, null); g.userData.info.sub = sub; g.userData.npc = n;
+    act(g, ['', ''], () => npcAct(n));
+    Object.defineProperty(g.userData.act, 'verbs', { get: () => { const v = npcVerb(n); return [v, v]; } });
     npcs.push(n); return n;
   };
   // shoppers start on random free crossings
@@ -1657,11 +2009,12 @@ async function initNPCs() {
     ['jody', 1.6, { Shirt: 0x8fd6c8, Pants: 0x2e3440, Hair: 0x4a2a1a, Zipper: 0x8fd6c8 }]];      // mint top, black jeans, brown hair
   for (let i = 0; i < shoppers.length; i++) {
     const nd = navNodes[(i * 7 + 3) % navNodes.length];
-    const n = make({ who: shoppers[i][0], height: shoppers[i][1], look: shoppers[i][2], x: nd.p.x, z: nd.p.z, yaw: Math.random() * 6.28, role: 'shopper' });
+    const nm = ['נועה', 'אבי', 'שירה', 'רועי', 'מאיה'][i];
+    const n = make({ who: shoppers[i][0], height: shoppers[i][1], look: shoppers[i][2], x: nd.p.x, z: nd.p.z, yaw: Math.random() * 6.28, role: 'shopper', name: nm, label: nm + ' · קונה', sub: '' });
     n.cur = nd;
   }
-  make({ who: 'joe', height: 1.8, x: .45, z: -3.2, yaw: -Math.PI / 2, role: 'sales', label: 'דני · מוכר', sub: 'שאלו אותי על כל מוצר' });
-  make({ who: 'megan', height: 1.66, x: 7.8, z: 6.2, yaw: Math.PI, role: 'cashier', label: 'מיכל · קופאית', sub: 'קופה 1' });
+  make({ who: 'joe', height: 1.8, x: .45, z: -3.2, yaw: -Math.PI / 2, role: 'sales', name: 'דני', label: 'דני · מוכר', sub: 'שאלו אותי על כל מוצר' });
+  make({ who: 'megan', height: 1.66, x: 7.8, z: 6.2, yaw: Math.PI, role: 'cashier', name: 'מיכל', label: 'מיכל · קופאית', sub: 'קופה 1' });
 }
 function talk(n, text, secs = 3.5) {
   n.say = text; n.sayT = secs;
@@ -1763,7 +2116,8 @@ function updateNPCs(dt) {
       if (e < .45) { const k = 2 * (1 - e / .45) * dt / .45; p.x += n.push.dx * k; p.z += n.push.dz * k; wantWalk = .45; }
       const q = n.pushedBy.g.position; n.g.rotation.y += angDiff(n.g.rotation.y, Math.atan2(q.x - p.x, q.z - p.z)) * Math.min(1, dt * 6);
       if (n.pushT <= 0) n.pushedBy = null;
-    } else if (n.role === 'shopper') {
+    } else if (n.carry) wantWalk = updateCarry(n, dt);
+    else if (n.role === 'shopper') {
       if (n.take) wantWalk = updateTake(n, dt);
       else if (n.state === 'idle') {
         n.wait -= dt;
@@ -1786,7 +2140,7 @@ function updateNPCs(dt) {
         // another shopper in the way: nudge them aside and keep walking (staff and someone holding a box are still waited for)
         if (other && !playerBlocks) {
           if (other.pushedBy === n) blockedBy = false;
-          else if (other.role === 'shopper' && !other.take && !(other.pushT > 0) && n.pushCD <= 0 && pushAside(n, other, ux, uz)) blockedBy = false;
+          else if (other.role === 'shopper' && !other.take && !other.carry && !(other.pushT > 0) && n.pushCD <= 0 && pushAside(n, other, ux, uz)) blockedBy = false;
         }
         if (blockedBy) {
           n.stuck += dt;
@@ -1822,6 +2176,7 @@ function updateNPCs(dt) {
       m.position.x += Math.sin(n.g.rotation.y) * n.take.b.sc.z * .25; m.position.z += Math.cos(n.g.rotation.y) * n.take.b.sc.z * .25;
       m.quaternion.setFromAxisAngle(UP, n.g.rotation.y + Math.PI);
     }
+    if (n.carry) carryFollow(n);
     n.drop.position.set(p.x - .6 * .6, .011, p.z - .6 * .8);
     renderer.shadowMap.needsUpdate = true;
     // speech bubble above the head
@@ -1834,6 +2189,158 @@ function updateNPCs(dt) {
       } else n.bubble.style.display = 'none';
     } else n.bubble.style.display = 'none';
   }
+}
+/* ---- the player and the people: push a shopper out of the way, or hand someone the Dyson / remote to put back ---- */
+const PLAYER = { g: { position: camera.position } };          // stands in as "who pushed me" for the pushed person
+function lineFree(x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .15);
+  for (let i = 1; i < n; i++) if (npcWallHit(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, .2)) return false;
+  return true;
+}
+function nearestNode(x, z) {
+  const by = navNodes.slice().sort((a, b) => Math.hypot(a.p.x - x, a.p.z - z) - Math.hypot(b.p.x - x, b.p.z - z));
+  return by.find(q => lineFree(x, z, q.p.x, q.p.z)) || by[0];
+}
+// walls and furniture only (used to nudge the player)
+function staticBlocked(x, z) {
+  if (x < -W / 2 + R || x > W / 2 - R || z < -D / 2 + R || z > D / 2 - R) return true;
+  for (const b of colliders) { if (b.max.y < .3 || b.min.y > 1.8) continue; if (x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R) return true; }
+  return false;
+}
+const heldItem = () => holding === dyStand ? 'dyson' : holding === remote ? 'remote' : null;
+const ITEM_NAME = { dyson: 'השואב', remote: 'השלט' };
+// what a long press on this person does right now ('' = nothing)
+function npcVerb(n) {
+  if (n.carry) return '';
+  const it = heldItem();
+  if (it) return n.role === 'cashier' ? '' : `לתת את ${ITEM_NAME[it]} ל${n.name}`;
+  if (n.role === 'shopper') return n.take || n.pushT > 0 ? '' : 'לדחוף הצידה';
+  return 'לדבר';
+}
+function npcAct(n) {
+  const it = heldItem();
+  if (it) return giveItem(n, it);
+  if (n.role === 'shopper') return playerPush(n);
+  talk(n, n.role === 'sales' ? SALES_LINES[(n.line = ((n.line ?? 0) + 1) % SALES_LINES.length)] : 'תודה שקניתם ב־SHAMZE STORE! 🛍️');
+}
+function playerPush(n) {
+  const p = n.g.position, c = camera.position;
+  let ux = p.x - c.x, uz = p.z - c.z; const d = Math.hypot(ux, uz) || 1; ux /= d; uz /= d;
+  // straight away from you if there is room, else off to a side
+  for (const [dx, dz] of [[ux, uz], [-uz, ux], [uz, -ux]]) {
+    const ex = p.x + dx * .8, ez = p.z + dz * .8;
+    if (npcWallHit(ex, ez) || npcWallHit(p.x + dx * .4, p.z + dz * .4)) continue;
+    n.push = { dx: dx * .8, dz: dz * .8 }; n.pushT = 1.1; n.pushedBy = PLAYER;
+    setTimeout(() => talk(n, pick(['היי! 😠', 'וואו, בסדר בסדר…', 'סליחה, לא ראיתי אותך', 'אפשר לבקש יפה! 🙄']), 2), 250);
+    return;
+  }
+  talk(n, 'אין לי לאן לזוז 😅', 2);
+}
+// hand the item over: the person takes it, walks to its stand, puts it back, then carries on
+function giveItem(n, it) {
+  if (n.role === 'cashier') return;
+  if (n.take) return talk(n, 'רגע, הידיים שלי תפוסות 🙂', 2);
+  if (it === 'dyson') { DY.held = false; DY.on = false; laser.visible = false; vacSound(false); drawLcd(); vacHud.style.display = 'none'; dyStand.userData.act.on = false; DY.carrier = n; }
+  else { stopTweens(remote); remote.userData.act.on = false; scene.attach(remote); remote.userData.noPick = true; }
+  holding = null; target = null;
+  const spot = it === 'dyson' ? new THREE.Vector3(DY.sx, 0, DY.sz + .62) : new THREE.Vector3(rmStand.position.x, 0, rmStand.position.z + .5);
+  const start = nearestNode(n.g.position.x, n.g.position.z), end = nearestNode(spot.x, spot.z);
+  n.carry = { it, phase: 'take', t: 0, spot, path: [start, ...route(start, end)], home: n.role === 'shopper' ? null : n.g.position.clone(), homeNode: start };
+  n.state = 'idle'; n.path = [];
+  talk(n, n.role === 'sales' ? 'תודה! אני אחזיר את זה למקום 👍' : pick(['בטח, אני אחזיר למקום 🙂', 'אין בעיה!', 'אוקיי, מחזיר/ה לעמדה']), 2.4);
+  updatePick();
+}
+function updateCarry(n, dt) {
+  const C = n.carry, p = n.g.position;
+  C.waiting = false;
+  const walkTo = q => {
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    if (d < .05) return true;
+    const pl = camera.position, ux = dx / d, uz = dz / d;
+    if (Math.hypot(pl.x - (p.x + ux * .6), pl.z - (p.z + uz * .6)) < .5 && !(C.passT > 0)) {     // you're in the way: wait, then ask
+      C.waiting = true; C.waitT = (C.waitT || 0) + dt;
+      if (C.waitT > 1.4) { talk(n, pick(['סליחה, אפשר לעבור? 🙂', 'רגע, אני עובר/ת']), 1.8); C.passT = 2; C.waitT = 0; }
+      n.g.rotation.y += angDiff(n.g.rotation.y, Math.atan2(ux, uz)) * Math.min(1, dt * 7);
+      return false;
+    }
+    C.waitT = 0;
+    for (const o of npcs) if (o !== n && o.role === 'shopper' && !o.take && !o.carry && !(o.pushT > 0) && n.pushCD <= 0
+      && Math.hypot(o.g.position.x - (p.x + ux * .6), o.g.position.z - (p.z + uz * .6)) < .5) pushAside(n, o, ux, uz);   // other shoppers step aside
+    if (C.passT > 0) {                            // squeezing past: gently move the player out of the way, sideways
+      C.passT -= dt;
+      const rx = pl.x - p.x, rz = pl.z - p.z, rd = Math.hypot(rx, rz);
+      if (rd < .75) {
+        let sx = -uz, sz = ux; if (rx * sx + rz * sz < 0) { sx = -sx; sz = -sz; }
+        const k = (.75 - rd) * Math.min(1, dt * 8), nx = pl.x + sx * k + rx / (rd || 1) * k * .3, nz = pl.z + sz * k + rz / (rd || 1) * k * .3;
+        if (!staticBlocked(nx, pl.z)) pl.x = nx; if (!staticBlocked(pl.x, nz)) pl.z = nz;
+      }
+    }
+    const st = Math.min(d, WALK_SPEED * dt * Math.max(.25, n.walkW)); p.x += ux * st; p.z += uz * st;
+    n.g.rotation.y += angDiff(n.g.rotation.y, Math.atan2(dx, dz)) * Math.min(1, dt * 7);
+    return false;
+  };
+  C.t += dt;
+  if (C.phase === 'take') {                       // reach out to you and take it
+    const c = camera.position; n.g.rotation.y += angDiff(n.g.rotation.y, Math.atan2(c.x - p.x, c.z - p.z)) * Math.min(1, dt * 6);
+    n.aimT.set(c.x, c.y - .45, c.z); n.aimW = Math.sin(Math.min(1, C.t / 1.1) * Math.PI) * .9;
+    if (C.t > 1.1) { n.aimW = 0; C.phase = 'go'; C.t = 0; }
+    return 0;
+  }
+  if (C.phase === 'go') {
+    while (C.path.length && walkTo(C.path[0].p)) C.path.shift();
+    if (C.path.length) return C.waiting ? 0 : 1;
+    if (!walkTo(C.spot)) return C.waiting ? 0 : 1;
+    C.phase = 'place'; C.t = 0; return 0;
+  }
+  if (C.phase === 'place') {                      // face the stand, reach out, leave it there
+    const st = C.it === 'dyson' ? _t3.set(DY.sx, 1.3, DY.sz + .2) : _t3.set(rmStand.position.x, 1.0, rmStand.position.z);
+    n.g.rotation.y += angDiff(n.g.rotation.y, Math.atan2(st.x - p.x, st.z - p.z)) * Math.min(1, dt * 5);
+    n.aimT.copy(st); n.aimW = Math.sin(Math.min(1, C.t / 1.6) * Math.PI) * .95;
+    if (C.t > .8 && !C.placed) {
+      C.placed = true;
+      if (C.it === 'dyson') { DY.carrier = null; dockVac(); }
+      else {
+        rmStand.attach(remote); remote.userData.noPick = false; delete remote.userData.center;
+        tween(remote.position, { x: REMOTE_HOME.p[0], y: REMOTE_HOME.p[1], z: REMOTE_HOME.p[2] }, .4); tween(remote.rotation, { x: 0, y: REMOTE_HOME.r[1], z: 0 }, .4);
+      }
+    }
+    if (C.t > 1.6) {
+      n.aimW = 0; talk(n, pick(['החזרתי למקום ✅', 'הנה, במקום 👌', 'מסודר!']), 2);
+      if (C.home) { const a = nearestNode(p.x, p.z); C.path = [a, ...route(a, C.homeNode)]; C.phase = 'home'; C.t = 0; }
+      else { n.cur = nearestNode(p.x, p.z); n.carry = null; n.state = 'idle'; n.wait = 1.5 + Math.random() * 2; }
+    }
+    return 0;
+  }
+  if (C.phase === 'home') {                       // staff go back to where they work
+    while (C.path.length && walkTo(C.path[0].p)) C.path.shift();
+    if (C.path.length || !walkTo(C.home)) return C.waiting ? 0 : 1;
+    n.carry = null; return 0;
+  }
+  return 0;
+}
+// the item rides in the person's right hand
+function carryFollow(n) {
+  const C = n.carry; if (C.phase === 'take' && C.t < .55) return; if (C.placed) return;
+  n.hand.getWorldPosition(_t2); const yaw = n.g.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  if (C.it === 'dyson') placeVac(_t2.x, _t2.y + .04, _t2.z, _t2.x + fx * .3, _t2.z + fz * .3, yaw);
+  else { remote.position.copy(_t2); remote.position.y -= .02; remote.rotation.set(-1.2, yaw, 0, 'YXZ'); }
+}
+// the person your line of sight passes through (a body-sized upright cylinder), within reach; also gives the distance
+const _cd = new THREE.Vector3();
+function aimNPC(maxD = 2.4) {
+  camera.getWorldDirection(_cd); const c = camera.position, hz = Math.hypot(_cd.x, _cd.z);
+  let best = null, bt = 1e9;
+  if (hz < .05) return null;
+  for (const n of npcs) {
+    const q = n.g.position, t = ((q.x - c.x) * _cd.x + (q.z - c.z) * _cd.z) / (hz * hz);   // where the view ray passes closest to their axis
+    if (t <= 0) continue;
+    const px = c.x + _cd.x * t, pz = c.z + _cd.z * t, py = c.y + _cd.y * t;
+    if (Math.hypot(px - q.x, pz - q.z) > .38 || py < .1 || py > n.height + .15) continue;
+    const dist = t * Math.hypot(_cd.x, _cd.y, _cd.z);
+    if (dist < maxD && dist < bt) { bt = dist; best = n.g; }
+  }
+  if (best) best.userData.aimDist = bt;
+  return best;
 }
 Promise.allSettled(MODEL_JOBS).then(initNPCs).catch(e => console.error(e));
 
@@ -1872,8 +2379,8 @@ function tick() {
     camera.position.y = EYE + (moving ? Math.sin(bob) * .025 : 0);
     if (frame % 4 === 0) updatePick();
     // long-press Space on an interactive product
-    const tgt = holding || target;
-    if (keys.Space && !spaceFired && !G.playing && tgt && tgt.userData.act) {
+    const tgt = target;
+    if (keys.Space && !spaceFired && !G.playing && canAct(tgt)) {
       holdT += dt;
       ringEl.style.display = 'block'; ringEl.style.setProperty('--p', Math.min(100, holdT / HOLD * 100) + '%');
       if (holdT >= HOLD) { spaceFired = true; ringEl.style.display = 'none'; interact(tgt); }
@@ -1889,7 +2396,7 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
-window.__dbg = { npcs, G, robots, musicBoxes, ensureAudio, exitGame, startTake, shelfBoxes, get nav() { return navNodes; }, step(n = 30) { for (let i = 0; i < n; i++) { runAnims(.05); updateNPCs(.05); frame++; updateLiving(.05, clock.elapsedTime + i * .05); } screens.forEach(sc => drawScreen(sc, clock.elapsedTime)); scene.updateMatrixWorld(true); renderer.render(scene, camera); }, THREE, gltfLoader, scene, camera, updatePick, interact, get target() { return target; }, get holding() { return holding; } };
+window.__dbg = { blocked, colliders, W, D, npcs, G, robots, musicBoxes, ensureAudio, exitGame, startTake, shelfBoxes, get nav() { return navNodes; }, step(n = 30) { for (let i = 0; i < n; i++) { runAnims(.05); updateNPCs(.05); frame++; updateLiving(.05, clock.elapsedTime + i * .05); } screens.forEach(sc => drawScreen(sc, clock.elapsedTime)); scene.updateMatrixWorld(true); renderer.render(scene, camera); }, THREE, gltfLoader, scene, camera, updatePick, interact, get target() { return target; }, get holding() { return holding; } };
 </script>
 </body>
 </html>
