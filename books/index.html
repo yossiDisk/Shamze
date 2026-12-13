@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>סטימצקי – SHAMZE MALL</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff}
+  #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,.8));cursor:pointer;text-align:center;gap:14px}
+  #overlay h1{margin:0;font-size:44px;letter-spacing:1px}
+  #overlay p{margin:0;opacity:.9;line-height:1.8;font-size:15px}
+  #overlay .go{margin-top:8px;padding:12px 28px;background:#fff;color:#123a6b;border-radius:30px;font-weight:700;font-size:18px}
+  #hud{position:fixed;top:10px;right:10px;font-size:12px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:6px;line-height:1.6}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.75;box-shadow:0 0 3px #000}
+  #info{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(15,15,20,.82);border-right:4px solid #5aa9ff;
+    padding:12px 20px;border-radius:8px;min-width:260px;max-width:520px;display:none;backdrop-filter:blur(6px)}
+  #info .n{font-size:17px;font-weight:600}
+  #info .a{font-size:14px;opacity:.85;margin-top:2px}
+  #info .p{font-size:24px;color:#5aa9ff;font-weight:800;margin-top:4px}
+  #info .z{font-size:11px;opacity:.6;margin-top:2px}
+  #info .h{font-size:13px;margin-top:6px;opacity:.9}
+  #info .h kbd{background:#5aa9ff;color:#0b1f3a;border-radius:4px;padding:1px 7px;font-weight:700;font-family:inherit}
+  #ring{position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;display:none;
+    background:conic-gradient(#5aa9ff var(--p,0%), rgba(255,255,255,.25) 0);
+    -webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px)}
+  #mallShot{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:50;pointer-events:none}
+  html.arriving #mallShot{display:block} html.arriving #overlay{display:none}
+</style>
+<script>/* arriving through a door from another mall page: show the last frame at once, so the switch is not seen.
+   Every visit starts at the mall entrance, so coming here any other way goes to the lobby (?direct skips that, for testing) */
+(function(){var ok=false;try{var s=JSON.parse(sessionStorage.getItem('shamze.mall.walk')||'null');if(s&&s.to==='books'&&Date.now()-s.t<15000){ok=true;document.documentElement.classList.add('arriving');window.__mallShot=s.shot||'';}}catch(e){}
+if(!ok&&!/[?&]direct\b/.test(location.search))location.replace(new URL('../lobby/',location.href).href);})();</script>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<img id="mallShot" alt=""><script>if(window.__mallShot)document.getElementById('mallShot').src=window.__mallShot;</script>
+<div id="cross"></div>
+<div id="hud">טוען…</div>
+<div id="ring"></div>
+<div id="info"><div class="n"></div><div class="a"></div><div class="p"></div><div class="z"></div><div class="h"></div></div>
+<div id="overlay">
+  <h1>סטימצקי</h1>
+  <p><b>↑ ↓</b> – קדימה/אחורה · <b>← →</b> – סיבוב במקום · <b>W A S D</b> + <b>עכבר</b> · <b>Shift</b> – מהר יותר<br>
+  כוונו לספר כדי לראות את שמו ואת מחירו<br>
+  <b>החזיקו רווח</b> – להרים ספר ליד · שוב – להחזיר אותו למקום · <b>רווח קצר</b> – להפוך ולקרוא את הכריכה האחורית<br>
+  <b>Enter</b> – עמוד הספר באתר סטימצקי<br>
+  צאו ללובי כדי לחזור לקניון · <b>Q</b> – איכות גרפיקה · <b>Esc</b> – עצירה</p>
+  <div class="go">לחצו כדי להיכנס</div>
+  <p style="font-size:11px;opacity:.55;max-width:760px">ספרים, כריכות ומחירים: steimatzky.co.il (דצמבר 2026) · טקסטורות: Poly Haven (CC0)</p>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { startPage, BASE } from '../mall/engine.js';
+import { buildBooksStore, fmt } from '../mall/books-store.js';
+
+/* ================= Steimatzky: stands and real books, pick up / flip / put back ================= */
+// the shop floor itself (stands, books, signs) is in mall/books-store.js, shared with the lobby's view through the glass
+const pickables = [];
+let MALL = null, STORE = null;
+/* ================= aim, pick up, flip, put back, Enter ================= */
+const HOLD = .55, infoBox = document.getElementById('info'), ringEl = document.getElementById('ring');
+const nEl = infoBox.querySelector('.n'), aEl = infoBox.querySelector('.a'), pEl = infoBox.querySelector('.p'), zEl = infoBox.querySelector('.z'), hEl = infoBox.querySelector('.h');
+const ray = new THREE.Raycaster(); ray.far = 3;
+const CENTER = new THREE.Vector2(), _box = new THREE.Box3(), _v = new THREE.Vector3(), _f = new THREE.Vector3();
+const highlight = new THREE.Box3Helper(new THREE.Box3(), 0x5aa9ff); highlight.visible = false;
+let holding = null, target = null, holdT = 0, spaceFired = false, flipped = false, frameN = 0, cam = null, added = false;
+const HAND_POS = new THREE.Vector3(0, .018, -.34), HAND_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(.04, 0, 0));
+const FLIP_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+const tweens = [];
+function tween(o, pos, quat, dur, done) {
+  for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].o === o) tweens.splice(i, 1);
+  tweens.push({ o, p0: o.position.clone(), p1: pos.clone(), q0: o.quaternion.clone(), q1: quat.clone(), t: 0, dur, done });
+}
+function runTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const w = tweens[i]; w.t = Math.min(1, w.t + dt / w.dur); const e = w.t * w.t * (3 - 2 * w.t);
+    w.o.position.lerpVectors(w.p0, w.p1, e); w.o.quaternion.slerpQuaternions(w.q0, w.q1, e);
+    if (w.t >= 1) { tweens.splice(i, 1); w.done && w.done(); }
+  }
+}
+function findTarget() {
+  ray.setFromCamera(CENTER, cam);
+  const hit = ray.intersectObjects(pickables, false).find(h => h.object !== holding);
+  if (hit) return hit.object;
+  // nothing under the crosshair: the nearest book in a narrow cone in front (books on a low table without looking down)
+  cam.getWorldDirection(_f); _f.y = 0; _f.normalize();
+  let best = null, bestScore = 1e9;
+  for (const p of pickables) {
+    if (p === holding) continue;
+    p.getWorldPosition(_v);
+    const dx = _v.x - cam.position.x, dz = _v.z - cam.position.z, d = Math.hypot(dx, dz);
+    if (d > 1.8 || d < .2) continue;
+    const ang = Math.acos(Math.min(1, (dx * _f.x + dz * _f.z) / d));
+    if (ang > .12) continue;
+    const s = ang * 4 + d; if (s < bestScore) { bestScore = s; best = p; }
+  }
+  return best;
+}
+function showInfo(o) {
+  const b = o && o.userData.book;
+  if (!b) { infoBox.style.display = 'none'; return; }
+  infoBox.style.display = 'block';
+  nEl.textContent = b.title; aEl.textContent = b.author; pEl.textContent = fmt(b.price);
+  zEl.textContent = `${b.category} · ${b.publisher}`;
+  hEl.innerHTML = o === holding
+    ? `<kbd>רווח</kbd> ${flipped ? 'לכריכה הקדמית' : 'להפוך'} · ארוך – להחזיר למקום · <kbd>Enter</kbd> לעמוד הספר`
+    : `<kbd>רווח</kbd> ארוך – להרים · <kbd>Enter</kbd> לעמוד הספר באתר`;
+}
+function updatePick() {
+  const o = holding || findTarget();
+  if (o !== target) { target = o; holdT = 0; }
+  highlight.visible = !!o && o !== holding;
+  if (highlight.visible) highlight.box.setFromObject(o).expandByScalar(.008);
+  showInfo(o);
+}
+function pickUp(o) {
+  o.userData.home = { parent: o.parent, pos: o.position.clone(), quat: o.quaternion.clone() };
+  STORE.drawBack(o.userData.book);
+  cam.attach(o); holding = o; flipped = false;
+  tween(o, HAND_POS, HAND_Q, .5);
+}
+function putBack(o) {
+  const h = o.userData.home; h.parent.attach(o); holding = null; flipped = false;
+  tween(o, h.pos, h.quat, .5);
+}
+function flip() {
+  if (!holding) return;
+  flipped = !flipped;
+  tween(holding, HAND_POS, flipped ? HAND_Q.clone().multiply(FLIP_Q) : HAND_Q, .45);
+  showInfo(holding);
+}
+function interaction(dt, ctx) {
+  cam = ctx.camera; frameN++;
+  if (!added) { cam.parent.add(highlight); added = true; }
+  runTweens(dt);
+  const active = ctx.playing && !MALL.frozen;
+  if (active) {
+    if (frameN % 3 === 0 || holding) updatePick();
+    if (ctx.keys.Space && !spaceFired && target) {
+      holdT += dt;
+      if (holdT > .1) { ringEl.style.display = 'block'; ringEl.style.setProperty('--p', Math.min(100, holdT / HOLD * 100) + '%'); }
+      if (holdT >= HOLD) {
+        spaceFired = true; ringEl.style.display = 'none';
+        if (holding) putBack(holding); else pickUp(target);
+        target = null; updatePick();
+      }
+    }
+  } else { infoBox.style.display = 'none'; highlight.visible = false; ringEl.style.display = 'none'; }
+  return { lock: !!holding, lockMsg: 'יש לכם ספר ביד – החזירו אותו למקום לפני היציאה (רווח ארוך)' };
+}
+addEventListener('keyup', e => {
+  if (e.code !== 'Space') return;
+  if (!spaceFired && holding && holdT < HOLD) flip();   // short tap: flip the book in the hand
+  holdT = 0; spaceFired = false; ringEl.style.display = 'none';
+});
+addEventListener('keydown', e => {
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && document.getElementById('overlay').style.display === 'none') {
+    const b = (holding || target) && (holding || target).userData.book;
+    if (b) { e.preventDefault(); window.open(b.url, '_blank', 'noopener'); }
+  }
+});
+window.__books = { pickables, get holding() { return holding; }, get target() { return target; }, pickUp, putBack, flip, updatePick, get BOOKS() { return STORE && STORE.BOOKS; } };
+
+startPage({
+  here: 'books', spawn: { x: 0, z: 19.5, yaw: Math.PI },
+  build(scene, mall, ctx) {
+    MALL = mall;
+    STORE = buildBooksStore(scene, { base: BASE, colliders: mall.colliders });
+    pickables.push(...STORE.pickables);
+    scene.add(ctx.camera);   // a book in the hand is a child of the camera
+  },
+  frame: (dt, ctx) => interaction(dt, ctx),
+});
+
+</script>
+</body>
+</html>

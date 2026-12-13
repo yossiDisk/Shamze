@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>SHAMZE MALL</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff}
+  #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,.8));cursor:pointer;text-align:center;gap:14px}
+  #overlay h1{margin:0;font-size:44px;letter-spacing:1px}
+  #overlay p{margin:0;opacity:.9;line-height:1.8;font-size:15px}
+  #overlay .go{margin-top:8px;padding:12px 28px;background:#ffc400;color:#111;border-radius:30px;font-weight:700;font-size:18px}
+  #hud{position:fixed;top:10px;right:10px;font-size:12px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:6px;line-height:1.6}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.75;box-shadow:0 0 3px #000}
+  #mallShot{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:50;pointer-events:none}
+  html.arriving #mallShot{display:block} html.arriving #overlay{display:none}
+</style>
+<script>/* arriving through a door from another mall page: show the last frame at once, so the switch is not seen */
+(function(){var ok=false;try{var s=JSON.parse(sessionStorage.getItem('shamze.mall.walk')||'null');if(s&&s.to==='lobby'&&Date.now()-s.t<15000){ok=true;document.documentElement.classList.add('arriving');window.__mallShot=s.shot||'';}}catch(e){}})();</script>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<img id="mallShot" alt=""><script>if(window.__mallShot)document.getElementById('mallShot').src=window.__mallShot;</script>
+<div id="cross"></div>
+<div id="hud">טוען…</div>
+<div id="overlay">
+  <h1>SHAMZE <span style="color:#ffc400">MALL</span></h1>
+  <p>ברוכים הבאים לקניון – גשו לדלתות של חנות והן ייפתחו<br><b>↑ ↓</b> – קדימה/אחורה · <b>← →</b> – סיבוב במקום · <b>W A S D</b> + <b>עכבר</b> · <b>Shift</b> – מהר יותר<br><b>Q</b> – איכות גרפיקה · <b>Esc</b> – עצירה</p>
+  <div class="go">לחצו כדי להיכנס לקניון</div>
+</div>
+<script type="module">
+import { startPage } from '../mall/engine.js';
+startPage({ here: 'lobby', spawn: { x: 12.4, z: 13, yaw: Math.PI / 2 } });
+</script>
+</body>
+</html>

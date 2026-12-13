@@ -1,0 +1,367 @@
+/* SHAMZE MALL: the lobby and shop fronts shared by every page — /lobby/ (where every visit starts),
+   /electronics/ (SHAMZE STORE) and /books/ (Steimatzky). New shops get a page of their own plus a front here.
+   All pages use one world frame: SHAMZE fills z -8..8 with its glass front at z = 8, the lobby runs z 8..18
+   (mall entrance at its +x end), and Steimatzky's front is at z = 18 with the shop behind it (z 18..34).
+   Each page owns one side of a door: the lobby page the lobby, a shop page its own floor. When a door starts
+   opening for you on your page's side, the page hands over to the page beyond it: it saves where you stand and a
+   still of the last frame; the next page shows that still at once, builds the same lobby, puts you in the same spot
+   with the doors as open as they were and fades the still out. Turning back from the doorway hands back the same way. */
+import * as THREE from 'three';
+
+export const M = { LX: 14, Z0: 8, Z1: 18, T: .25, LH: 4.6, MID: 13, DW: 1.25, OH: 2.85, BD: 16 };
+const KEY = 'shamze.mall.walk';
+
+// count pending loads from the start, so an arriving page knows when its textures and models are in
+const LM = THREE.DefaultLoadingManager;
+let loadsPending = 0;
+{
+  const s = LM.onStart, p = LM.onProgress, l = LM.onLoad;
+  LM.onStart = (u, a, b) => { loadsPending = b - a; s && s(u, a, b); };
+  LM.onProgress = (u, a, b) => { loadsPending = b - a; p && p(u, a, b); };
+  LM.onLoad = () => { loadsPending = 0; l && l(); };
+  LM.onError = () => { loadsPending = Math.max(0, loadsPending - 1); };
+}
+
+export function createMall({ scene, renderer, here, base = '' }) {
+  const colliders = [];
+  const texLoader = new THREE.TextureLoader();
+  const std = (color, roughness = .5, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  function canvasTex(w, h, draw) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }
+  function pbr(name, rx, ry, extra = {}) {
+    const load = (suffix, srgb) => {
+      const t = texLoader.load(`${base}assets/textures/${name}_${suffix}.jpg`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+    };
+    return new THREE.MeshPhysicalMaterial({ map: load('diff', true), normalMap: load('nor'), roughnessMap: load('rough'), ...extra });
+  }
+  function mesh(geo, mat, x = 0, y = 0, z = 0, parent = scene) {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; parent.add(m); return m;
+  }
+  const box = (w, h, d, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent);
+  function plane(w, h, mat, x, y, z, ry = 0, rx = 0, parent = scene) { const m = mesh(new THREE.PlaneGeometry(w, h), mat, x, y, z, parent); m.rotation.set(rx, ry, 0); return m; }
+  function solid(o, pad = .02) { o.updateMatrixWorld(true); colliders.push(new THREE.Box3().setFromObject(o).expandByScalar(pad)); }
+  function text(g, s, x, y, size, color, weight = 800, maxW = 1e9) {
+    g.font = `${weight} ${size}px system-ui, -apple-system, Arial, sans-serif`; g.fillStyle = color;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(s, x, y, maxW);
+  }
+  function sign(s, w, h, bg, fg, sub, glow = .35) {
+    const tex = canvasTex(1024, Math.round(1024 * h / w), (g, cw, ch) => {
+      g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+      text(g, s, cw / 2, sub ? ch * .42 : ch / 2, ch * (sub ? .48 : .56), fg, 800, cw * .9);
+      if (sub) text(g, sub, cw / 2, ch * .82, ch * .2, fg, 500, cw * .9);
+    });
+    const face = new THREE.MeshStandardMaterial({ map: tex, roughness: .6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: glow });
+    const side = std(bg, .6);
+    return new THREE.Mesh(new THREE.BoxGeometry(w, h, .04), [side, side, side, side, face, face]);
+  }
+
+  const alu = std(0x2a2d32, .35, .7);
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xaaccdd, roughness: .03, transparent: true, opacity: .18, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false });
+  const leafGlass = glass.clone(); leafGlass.opacity = .22; leafGlass.color.set(0xb5d6dc);
+
+  /* ---------- lobby: floor, ceiling with a skylight, end walls, benches ---------- */
+  const LZ = (M.Z0 + M.Z1) / 2, LD = M.Z1 - M.Z0;
+  const floorMat = pbr('marble_01', M.LX * 2 / 3, LD / 3, { roughness: 1, clearcoat: .9, clearcoatRoughness: .06, color: 0xf6f3ee });
+  floorMat.normalScale.set(.5, .5);
+  plane(M.LX * 2, LD, floorMat, 0, 0, LZ, 0, -Math.PI / 2);
+  const ceilMat = std(0xe9ebee, .9);
+  plane(M.LX * 2, LD, ceilMat, 0, M.LH, LZ, 0, Math.PI / 2);
+  // skylight: a long glowing well along the lobby
+  plane(22, 2.4, new THREE.MeshBasicMaterial({ color: 0xf4f8ff }), 0, M.LH - .02, LZ, 0, Math.PI / 2);
+  [[-1.25, 0], [1.25, 0]].forEach(([dz]) => box(22.2, .1, .08, std(0xcfd3d8, .5, .3), 0, M.LH - .06, LZ + dz));
+  [-11.05, 11.05].forEach(x => box(.08, .1, 2.58, std(0xcfd3d8, .5, .3), x, M.LH - .06, LZ));
+  // downlights near the shop fronts
+  const dl = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dc, emissiveIntensity: 2 });
+  for (let x = -12; x <= 12; x += 3) [M.Z0 + 1.1, M.Z1 - 1.1].forEach(z => {
+    const c = mesh(new THREE.CircleGeometry(.11, 20), dl, x, M.LH - .01, z); c.rotation.x = Math.PI / 2;
+  });
+  [-8, 0, 8].forEach(x => { const l = new THREE.PointLight(0xfff4e6, 7, 13, 1.6); l.position.set(x, M.LH - .5, LZ); scene.add(l); });
+
+  // -x end: a hoarding for the shops still to come
+  plane(LD, M.LH, std(0xdedbd5, .9), -M.LX, M.LH / 2, LZ, Math.PI / 2);
+  { const hd = sign('חנויות נוספות – בקרוב', 5.6, 1.1, '#20242a', '#ffffff', 'SHAMZE MALL', .25);
+    hd.position.set(-M.LX + .03, 2.1, LZ); hd.rotation.y = Math.PI / 2; scene.add(hd); }
+  box(.04, .12, LD, std(0x2b2e33, .6, .3), -M.LX + .02, .06, LZ);
+  // +x end: the mall entrance (glass doors, daylight outside) — where every visit starts
+  {
+    const ew = std(0xdedbd5, .9), EW = 6, ez0 = LZ - EW / 2, ez1 = LZ + EW / 2, EH = 3.1;
+    plane(ez0 - M.Z0, M.LH, ew, M.LX, M.LH / 2, (M.Z0 + ez0) / 2, -Math.PI / 2);
+    plane(M.Z1 - ez1, M.LH, ew, M.LX, M.LH / 2, (ez1 + M.Z1) / 2, -Math.PI / 2);
+    plane(EW, M.LH - EH, ew, M.LX, (M.LH + EH) / 2, LZ, -Math.PI / 2);
+    [-1, 1].forEach(s => box(.04, .12, ez0 - M.Z0, std(0x2b2e33, .6, .3), M.LX - .02, .06, s < 0 ? (M.Z0 + ez0) / 2 : (ez1 + M.Z1) / 2));
+    for (let i = 0; i <= 4; i++) box(.12, EH, .08, alu, M.LX, EH / 2, ez0 + i * EW / 4);
+    box(.12, .1, EW, alu, M.LX, EH, LZ); box(.12, .06, EW, alu, M.LX, .03, LZ);
+    [0, 1, 2, 3].forEach(i => plane(EW / 4 - .08, EH - .1, glass, M.LX, EH / 2, ez0 + (i + .5) * EW / 4, Math.PI / 2));
+    plane(40, 20, new THREE.MeshBasicMaterial({ color: 0xf3f7fb }), M.LX + 4, 4, LZ, -Math.PI / 2);
+    plane(8, 30, new THREE.MeshBasicMaterial({ color: 0xc9ced3 }), M.LX + 4, .002, LZ, 0, -Math.PI / 2);
+    const top = sign('SHAMZE MALL', 3.6, .6, '#111111', '#ffc400', null, .4); top.position.set(M.LX - .05, 3.75, LZ); top.rotation.y = -Math.PI / 2; scene.add(top);
+    plane(2.6, 1.6, std(0x2d3036, .95), M.LX - 1, .005, LZ, 0, -Math.PI / 2); // door mat
+    // directory by the entrance
+    const tot = new THREE.Group(); tot.position.set(M.LX - 2.2, 0, M.Z0 + 1.2); tot.rotation.y = Math.PI / 2; scene.add(tot);
+    box(.9, 2, .14, std(0x1b1d21, .5, .2), 0, 1, 0, tot);
+    const dir = new THREE.Mesh(new THREE.PlaneGeometry(.8, 1.5), new THREE.MeshBasicMaterial({ map: canvasTex(400, 750, (g, w, h) => {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.fillRect(0, 0, w, 120);
+      text(g, 'SHAMZE MALL', w / 2, 60, 44, '#ffc400');
+      text(g, 'מדריך החנויות', w / 2, 175, 36, '#111');
+      g.fillStyle = '#ffc400'; g.fillRect(30, 240, w - 60, 150); text(g, 'SHAMZE STORE', w / 2, 290, 40, '#111'); text(g, 'מוצרי חשמל · מימין', w / 2, 345, 28, '#111', 600);
+      g.fillStyle = '#123a6b'; g.fillRect(30, 420, w - 60, 150); text(g, 'סטימצקי', w / 2, 470, 44, '#fff'); text(g, 'ספרים · משמאל', w / 2, 525, 28, '#fff', 600);
+      text(g, 'חנויות נוספות – בקרוב', w / 2, 660, 28, '#555', 600);
+    }), toneMapped: false }));
+    dir.position.set(0, 1.15, .071); tot.add(dir); solid(tot);
+  }
+  // benches + planters near the fronts, clear of the walk between the doors and from the entrance
+  const wood = std(0xa77a4f, .55), metal = std(0x30333a, .35, .8), pot = std(0x3a3f45, .6, .2), leaf = std(0x3f7d3a, .8);
+  [[-6.2, M.Z0 + 1.6, 0], [6.2, M.Z0 + 1.6, 0], [-6.2, M.Z1 - 1.6, Math.PI], [6.2, M.Z1 - 1.6, Math.PI]].forEach(([x, z, ry]) => {
+    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; scene.add(b);
+    box(2, .08, .55, wood, 0, .46, 0, b); box(2, .4, .06, wood, 0, .72, -.27, b);
+    [-.85, .85].forEach(bx => box(.06, .46, .5, metal, bx, .23, 0, b));
+    solid(b);
+  });
+  [[-9.2, M.Z0 + 1.6], [9.2, M.Z0 + 1.6], [-9.2, M.Z1 - 1.6], [9.2, M.Z1 - 1.6]].forEach(([x, z]) => {
+    const p = new THREE.Group(); p.position.set(x, 0, z); scene.add(p);
+    box(1, .6, 1, pot, 0, .3, 0, p);
+    for (let i = 0; i < 9; i++) mesh(new THREE.SphereGeometry(.22 + (i % 3) * .05, 12, 10), leaf, Math.cos(i * 2.4) * .25, .75 + (i % 4) * .14, Math.sin(i * 2.4) * .25, p);
+    solid(p);
+  });
+
+  /* ---------- shop fronts with automatic sliding doors ---------- */
+  const doors = [];
+  // dir = +1: the lobby is on the +z side of zFront; local +z always points into the lobby
+  function storefront(store, zFront, dir, st) {
+    const g = new THREE.Group(); g.position.set(0, 0, zFront); if (dir < 0) g.rotation.y = Math.PI; scene.add(g);
+    const d = M.T - .01, zc = .01 + d / 2, side = (M.LX - 3);
+    box(side, M.LH, d, st.facade, -(3 + side / 2), M.LH / 2, zc, g);
+    box(side, M.LH, d, st.facade, 3 + side / 2, M.LH / 2, zc, g);
+    box(6, M.LH - 2.95, d, st.facade, 0, 2.95 + (M.LH - 2.95) / 2, zc, g);
+    if (st.band) box(M.LX * 2, .12, .02, st.band, 0, 2.95, M.T + .01, g);
+    // frame: posts, transom, sills
+    [-3, -M.DW - .02, M.DW + .02, 3].forEach(x => box(.08, 2.95, d, alu, x, 2.95 / 2, zc, g));
+    box(6, .1, d, alu, 0, 2.9, zc, g);
+    [-1, 1].forEach(s => { box(3 - M.DW - .04, .1, d, alu, s * (M.DW + 1.5), .05, zc, g); });
+    [-1, 1].forEach(s => plane(3 - M.DW - .1, 2.75, glass, s * (M.DW + (3 - M.DW) / 2), 1.47, .09, 0, 0, g));
+    box(2 * M.DW, .015, .5, std(0x9aa0a6, .3, .9), 0, .008, .12, g); // threshold
+    // door leaves (in front of the fixed panes, so they slide over them)
+    const leaves = [-1, 1].map(s => {
+      const L = new THREE.Group(); L.position.set(s * M.DW / 2, 0, .19); g.add(L);
+      const fw = .05;
+      box(fw, M.OH, .05, alu, -M.DW / 2 + fw / 2, M.OH / 2, 0, L); box(fw, M.OH, .05, alu, M.DW / 2 - fw / 2, M.OH / 2, 0, L);
+      box(M.DW, .07, .05, alu, 0, .035, 0, L); box(M.DW, .05, .05, alu, 0, M.OH - .025, 0, L);
+      plane(M.DW - .1, M.OH - .12, leafGlass, 0, M.OH / 2 + .01, 0, 0, 0, L);
+      const band = plane(M.DW - .1, .09, st.strip, 0, 1.15, .028, 0, 0, L); band.castShadow = false;
+      const band2 = plane(M.DW - .1, .09, st.strip, 0, 1.15, -.028, Math.PI, 0, L);
+      return L;
+    });
+    // motion sensor with a status light
+    box(.34, .08, .08, std(0x15171a, .4), 0, 3.03, M.T + .04, g);
+    const led = new THREE.MeshBasicMaterial({ color: 0x33dd66 });
+    mesh(new THREE.SphereGeometry(.014, 10, 8), led, .12, 3.03, M.T + .085, g);
+    st.sign.position.set(0, st.signY || 3.72, M.T + .03); g.add(st.sign);
+    if (st.extra) st.extra(g);
+    const door = { store, g, leaves, led, open: 0, lock: false, z: zFront, dir, armed: false };
+    doors.push(door); return door;
+  }
+
+  const shamzeSign = sign('SHAMZE STORE', 4.6, .75, '#111111', '#ffc400', null, .45);
+  const dShamze = storefront('electronics', M.Z0, 1, {
+    facade: std(0x1b1d21, .55, .2), band: std(0xffc400, .5), strip: new THREE.MeshBasicMaterial({ color: 0xffc400, side: THREE.DoubleSide }),
+    sign: shamzeSign,
+    extra: g => { const t = sign('מוצרי חשמל · טלוויזיות · מטבח', 3.4, .32, '#ffc400', '#111111', null, .3); t.position.set(0, 3.22, M.T + .03); g.add(t); },
+  });
+  const booksSign = sign('סטימצקי', 3.8, .85, '#123a6b', '#ffffff', null, .45);
+  const dBooks = storefront('books', M.Z1, -1, {
+    facade: std(0xece6da, .7), band: std(0x123a6b, .5), strip: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+    sign: booksSign, signY: 3.68,
+    extra: g => { const t = sign('ספרים · מתנות · משחקים', 3, .3, '#123a6b', '#ffffff', null, .3); t.position.set(0, 3.12, M.T + .03); g.add(t); },
+  });
+
+  /* ---------- Steimatzky's shop: the room (its stands and books are built by its own page, /books/) ---------- */
+  const B0 = M.Z1, B1 = M.Z1 + M.BD, BZ = (B0 + B1) / 2, BH = 4;
+  {
+    const fl = pbr('okoume_veneer', 24 / 2.2, M.BD / 2.2, { roughness: .75, clearcoat: .35, clearcoatRoughness: .3 });
+    plane(24, M.BD, fl, 0, 0, BZ, 0, -Math.PI / 2);
+    plane(24, M.BD, std(0xf2efe9, .95), 0, BH, BZ, 0, Math.PI / 2);
+    const wm = std(0xf1ebe0, .9);
+    plane(24, BH, wm, 0, BH / 2, B1, Math.PI);
+    plane(M.BD, BH, wm, -12, BH / 2, BZ, Math.PI / 2);
+    plane(M.BD, BH, wm, 12, BH / 2, BZ, -Math.PI / 2);
+    [-1, 1].forEach(s => plane(9, BH, wm, s * 7.5, BH / 2, B0));
+    plane(6, BH - 2.95, wm, 0, (BH + 2.95) / 2, B0);
+    const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 2 });
+    for (let x = -9; x <= 9; x += 4.5) for (let z = B0 + 3; z <= B1 - 2; z += 3.5) plane(1.2, .6, pm, x, BH - .01, z, 0, Math.PI / 2);
+    [[-5, BZ], [5, BZ]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff0dc, 6, 13, 1.6); l.position.set(x, BH - .4, z); scene.add(l); });
+    const back = sign('סטימצקי', 4.2, .9, '#123a6b', '#ffffff', null, .3); back.position.set(0, 2.4, B1 - .04); scene.add(back);
+  }
+
+  // the shop floor seen through the glass: the bookstore page builds it in full, the others a light stand-in of the same layout
+  if (here !== 'books') import('./books-store.js').then(m => m.buildBooksStore(scene, { base, proxy: true })).catch(e => console.error(e));
+
+  /* ---------- walking ---------- */
+  const gap = (d, x, z, R) => Math.abs(x) <= M.DW - R && (z - d.z) * d.dir > -R - .05 && (z - d.z) * d.dir < M.T + R + .05;
+  // the lobby, an open doorway, the first steps into SHAMZE (its own page has the rest of it), Steimatzky's floor
+  function walkable(x, z, R = .3) {
+    let ok = false;
+    if (z >= M.Z0 + M.T + R && z <= M.Z1 - M.T - R && Math.abs(x) <= M.LX - R) ok = true;
+    else if (gap(dShamze, x, z, R)) ok = dShamze.open > .85;
+    else if (gap(dBooks, x, z, R)) ok = dBooks.open > .85;
+    else if (here !== 'electronics' && z < M.Z0 && z >= M.Z0 - 3.4 && Math.abs(x) <= 3.2) ok = true;
+    else if (z >= B0 + R && z <= B1 - R && Math.abs(x) <= 12 - R) ok = true;
+    if (!ok) return false;
+    for (const b of colliders) if (x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R) return false;
+    return true;
+  }
+
+  /* ---------- toast (short messages at the bottom) ---------- */
+  const toastEl = document.createElement('div');
+  toastEl.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(15,15,20,.85);color:#fff;padding:9px 18px;border-radius:20px;font:600 15px system-ui,sans-serif;display:none;z-index:40;pointer-events:none;direction:rtl';
+  document.body.appendChild(toastEl);
+  let toastT = 0;
+  function toast(s, secs = 2.5) { toastEl.textContent = s; toastEl.style.display = 'block'; toastT = secs; }
+
+  /* ---------- full-screen button (top-left corner, on every page) ---------- */
+  const fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsEnter = () => { const r = document.documentElement; return (r.requestFullscreen || r.webkitRequestFullscreen)?.call(r)?.catch?.(() => {}); };
+  const fsExit = () => (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+  if (fsOk) {
+    const ICON_IN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+    const ICON_OUT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+    const fsBtn = document.createElement('button');
+    fsBtn.style.cssText = 'position:fixed;top:10px;left:10px;width:42px;height:42px;border:0;border-radius:10px;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:60;padding:0;backdrop-filter:blur(4px)';
+    const sync = () => { const on = !!fsEl(); fsBtn.innerHTML = on ? ICON_OUT : ICON_IN; fsBtn.title = on ? 'יציאה ממסך מלא' : 'מסך מלא'; fsBtn.setAttribute('aria-label', fsBtn.title); };
+    sync(); document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+    fsBtn.addEventListener('click', e => { e.stopPropagation(); fsEl() ? fsExit() : fsEnter(); fsBtn.blur(); });
+    fsBtn.addEventListener('keydown', e => e.preventDefault());   // Space / Enter belong to the game, not to the button
+    document.body.appendChild(fsBtn);
+  }
+
+  /* ---------- hand-over between the pages ---------- */
+  // doors this page answers for: on the lobby page every shop's, on a shop page only its own
+  const owned = doors.filter(d => here === 'lobby' || here === d.store);
+  const homeOf = d => here === 'lobby' ? 'lobby' : d.store;
+  const sideOf = (d, p) => (p.z - d.z) * d.dir > 0 ? 'lobby' : d.store;
+  const inZone = (d, p) => { const out = (p.z - d.z) * d.dir; return Math.abs(p.x) < 2.4 && out > -2.6 && out < 2.8; };
+  const urlOf = name => new URL(`../${name}/`, location.href).href;
+  setTimeout(() => new Set(owned.map(d => here === 'lobby' ? d.store : 'lobby')).forEach(n => {
+    const l = document.createElement('link'); l.rel = 'prefetch'; l.href = urlOf(n); document.head.appendChild(l);
+  }), 3000);
+
+  let arrival = null;
+  try {
+    const s = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    sessionStorage.removeItem(KEY);
+    if (s && s.to === here && Date.now() - s.t < 15000) arrival = s;
+  } catch (e) { }
+  const shotEl = document.getElementById('mallShot');
+  const mall = { doors, colliders, walkable, toast, frozen: false, arrival, shamzeDoor: dShamze, booksDoor: dBooks, urlOf };
+  let frames = 0, waitT = 0, fadeT = -1, carried = null, carryT = 0, keysRef = null, goTo = null, leaving = false;
+
+  // put the camera where the last page left it; returns the saved state (or null on a normal visit)
+  mall.arrive = (camera, keys) => {
+    if (!arrival) { document.documentElement.classList.remove('arriving'); return null; }
+    camera.position.set(arrival.x, arrival.y, arrival.z);
+    camera.rotation.set(arrival.pitch, arrival.yaw, 0, 'YXZ');
+    keysRef = keys; carried = new Set(arrival.keys || []);
+    carried.forEach(k => keys[k] = true);
+    // a key that is really still held keeps auto-repeating; one let go during the load is released after a moment
+    addEventListener('keydown', e => carried && carried.delete(e.code), true);
+    addEventListener('keyup', e => carried && carried.delete(e.code), true);
+    doors.forEach(d => { d.open = (arrival.doors || {})[d.store] || 0; });
+    // a new page always leaves full screen; the browser lets us go back in on the next key press or click
+    if (arrival.fs && fsOk && !fsEl()) {
+      const back = () => { removeEventListener('keydown', back, true); removeEventListener('pointerdown', back, true); if (!fsEl()) fsEnter(); };
+      addEventListener('keydown', back, true); addEventListener('pointerdown', back, true);
+    }
+    mall.frozen = true;
+    return arrival;
+  };
+
+  mall.update = (dt, pos, { lock = false, lockMsg = '' } = {}) => {
+    for (const d of doors) {
+      const mine = owned.includes(d), zone = mine && inZone(d, pos);
+      d.lock = here !== 'lobby' && lock;
+      if (zone && d.lock && !d.warned) { toast(lockMsg, 3); d.warned = true; }
+      if (!zone) d.warned = false;
+      // hand over: the door starts opening for you on this page's side, or you walk away from it on the far side
+      if (mine && !mall.frozen && !goTo) {
+        if (sideOf(d, pos) === homeOf(d)) { if (!zone) d.armed = true; else if (d.armed && !d.lock) goTo = here === 'lobby' ? d.store : 'lobby'; }
+        else if (!zone) goTo = here === 'lobby' ? d.store : 'lobby';
+      }
+      const goal = zone && !d.lock ? 1 : 0;
+      d.open = goal > d.open ? Math.min(1, d.open + dt / .55) : Math.max(0, d.open - dt / .9);
+      const e = d.open * d.open * (3 - 2 * d.open);
+      d.leaves[0].position.x = -M.DW / 2 - e * (M.DW - .06);
+      d.leaves[1].position.x = M.DW / 2 + e * (M.DW - .06);
+      d.led.color.set(d.lock ? 0xff3344 : 0x33dd66);
+    }
+    if (toastT > 0 && (toastT -= dt) <= 0) toastEl.style.display = 'none';
+    if (carried && !mall.frozen && (carryT += dt) > .6) { carried.forEach(k => keysRef[k] = false); carried = null; }
+  };
+
+  // call right after rendering a frame: fades the arrival still out, and does a pending hand-over
+  mall.afterRender = (dt, camera, keys, extra = {}) => {
+    frames++;
+    if (arrival && fadeT < 0 && fadeT > -2) {
+      waitT += dt;
+      if (frames > 3 && (loadsPending === 0 || waitT > 2.5)) { fadeT = 0; mall.frozen = false; }
+    }
+    if (fadeT >= 0 && shotEl) {
+      fadeT += dt; shotEl.style.opacity = Math.max(0, 1 - fadeT / .35);
+      if (fadeT > .35) { shotEl.remove(); document.documentElement.classList.remove('arriving'); fadeT = -2; }
+    }
+    if (arrival && carried === null && fadeT === -2 && arrival.locked && !mall.lockTold) { mall.lockTold = true; toast('לחצו על המסך כדי להמשיך להסתכל עם העכבר', 3); }
+    if (!goTo || leaving) return;
+    leaving = true; mall.frozen = true;
+    let shot = '';
+    try {
+      const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
+      c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height);
+      shot = c.toDataURL('image/jpeg', .85);
+    } catch (e) { }
+    const state = {
+      to: goTo, t: Date.now(), x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, pitch: camera.rotation.x,
+      keys: Object.keys(keys).filter(k => keys[k]), doors: Object.fromEntries(doors.map(d => [d.store, d.open])), locked: !!document.pointerLockElement, fs: !!fsEl(), ...extra,
+    };
+    try { sessionStorage.setItem(KEY, JSON.stringify({ ...state, shot })); }
+    catch (e) { try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (e2) { } }
+    location.replace(urlOf(goTo));
+  };
+
+  return mall;
+}
+
+export function shamzeProxy(scene, base = '') {
+  const W = 24, D = 16, H = 4;
+  const texLoader = new THREE.TextureLoader();
+  const std = (color, roughness = .5, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  const pbr = (name, rx, ry, extra = {}) => {
+    const load = (s, srgb) => { const t = texLoader.load(`${base}assets/textures/${name}_${s}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    return new THREE.MeshPhysicalMaterial({ map: load('diff', true), normalMap: load('nor'), roughnessMap: load('rough'), ...extra });
+  };
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); m.receiveShadow = true; scene.add(m); return m; };
+  const fm = pbr('marble_01', W / 2.5, D / 2.5, { roughness: 1, clearcoat: .8, clearcoatRoughness: .08 }); fm.normalScale.set(.6, .6);
+  add(new THREE.PlaneGeometry(W, D), fm, 0, 0, 0, -Math.PI / 2);
+  add(new THREE.PlaneGeometry(W, D), std(0xc9cbcd, .95), 0, H, 0, Math.PI / 2);
+  const wm = pbr('beige_wall_001', W / 3, H / 3, { roughness: 1 });
+  add(new THREE.PlaneGeometry(W, H), wm, 0, H / 2, -D / 2);
+  add(new THREE.PlaneGeometry(D, H), wm, -W / 2, H / 2, 0, 0, Math.PI / 2);
+  add(new THREE.PlaneGeometry(D, H), wm, W / 2, H / 2, 0, 0, -Math.PI / 2);
+  const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.2 });
+  for (let x = -9; x <= 9; x += 3) for (let z = -6; z <= 6; z += 3) add(new THREE.PlaneGeometry(1.2, .6), pm, x, H - .01, z, Math.PI / 2);
+  [[-6, 0], [0, 0], [6, 0], [0, -5], [0, 5]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff2e0, 6, 9, 1.6); l.position.set(x, H - .4, z); scene.add(l); });
+  // TV wall with glowing screens
+  add(new THREE.BoxGeometry(W - 1, 3.1, .06), std(0x23262b, .7), 0, 1.95, -D / 2 + .04);
+  const scr = ['#2b6cb0', '#c05621', '#2f855a', '#6b46c1', '#b83280', '#2c7a7b'];
+  let x = -9.8; [43, 50, 55, 65, 75, 55, 50].forEach((inch, i) => { const w = inch * .0221; add(new THREE.PlaneGeometry(w, w * .5625), new THREE.MeshBasicMaterial({ color: scr[i % scr.length] }), x + w / 2, 1.45, -D / 2 + .12); x += w + .35; });
+  x = -9.2; [55, 65, 75, 85, 65, 55].forEach((inch, i) => { const w = inch * .0221; add(new THREE.PlaneGeometry(w, w * .5625), new THREE.MeshBasicMaterial({ color: scr[(i + 3) % scr.length] }), x + w / 2, 2.75, -D / 2 + .12); x += w + .55; });
+  // gondolas and appliance rows as plain blocks
+  const shelf = std(0xdcdfe2, .35, .6), goods = std(0x8d939b, .6);
+  [-8.3, -5.6, -2.9].forEach(gx => { add(new THREE.BoxGeometry(.9, 1.6, 8), shelf, gx, .8, -.5); add(new THREE.BoxGeometry(1, 1.2, 7.6), goods, gx, .9, -.5); });
+  add(new THREE.BoxGeometry(.8, .9, 9), std(0xf3f3f1, .3), W / 2 - .45, .45, 0);
+  // plants by the entrance
+  const pot = std(0x3a3f45, .6), leaf = std(0x3f7d3a, .8);
+  [-3.7, 3.7].forEach(px => { add(new THREE.CylinderGeometry(.25, .2, .5, 16), pot, px, .25, 7.3); add(new THREE.SphereGeometry(.45, 14, 10), leaf, px, 1, 7.3); });
+}
