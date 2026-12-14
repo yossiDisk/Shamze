@@ -12,6 +12,7 @@
    still of the last frame; the next page shows that still at once, builds the same lobby, puts you in the same spot
    with the doors as open as they were and fades the still out. Turning back from the doorway hands back the same way. */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const M = { LX: 14, EX: 30, Z0: 8, Z1: 18, T: .25, LH: 4.6, MID: 13, DW: 1.25, OH: 2.85, BD: 16 };
 const KEY = 'shamze.mall.walk';
@@ -102,6 +103,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
   }
 
   // -x end: the toy shop's front (built with the other fronts below)
+  let entrance = null;
   // +x end of the wing: the mall entrance (glass doors, daylight outside) — where every visit starts
   {
     const ew = std(0xdedbd5, .9), EW = 6, ez0 = LZ - EW / 2, ez1 = LZ + EW / 2, EH = 3.1;
@@ -109,11 +111,17 @@ export function createMall({ scene, renderer, here, base = '' }) {
     plane(M.Z1 - ez1, M.LH, ew, M.EX, M.LH / 2, (ez1 + M.Z1) / 2, -Math.PI / 2);
     plane(EW, M.LH - EH, ew, M.EX, (M.LH + EH) / 2, LZ, -Math.PI / 2);
     [-1, 1].forEach(s => box(.04, .12, ez0 - M.Z0, std(0x2b2e33, .6, .3), M.EX - .02, .06, s < 0 ? (M.Z0 + ez0) / 2 : (ez1 + M.Z1) / 2));
-    for (let i = 0; i <= 4; i++) box(.12, EH, .08, alu, M.EX, EH / 2, ez0 + i * EW / 4);
+    // on the lobby page the middle two panes are automatic sliding doors out to the courtyard (mall/courtyard.js);
+    // the other pages never see the entrance up close, so there it stays fixed glass in front of a plain daylight backdrop
+    const yard = here === 'lobby';
+    for (let i = 0; i <= 4; i++) if (!(yard && i === 2)) box(.12, EH, .08, alu, M.EX, EH / 2, ez0 + i * EW / 4);
     box(.12, .1, EW, alu, M.EX, EH, LZ); box(.12, .06, EW, alu, M.EX, .03, LZ);
-    [0, 1, 2, 3].forEach(i => plane(EW / 4 - .08, EH - .1, glass, M.EX, EH / 2, ez0 + (i + .5) * EW / 4, Math.PI / 2));
-    plane(40, 20, new THREE.MeshBasicMaterial({ color: 0xf3f7fb }), M.EX + 4, 4, LZ, -Math.PI / 2);
-    plane(8, 30, new THREE.MeshBasicMaterial({ color: 0xc9ced3 }), M.EX + 4, .002, LZ, 0, -Math.PI / 2);
+    [0, 1, 2, 3].forEach(i => { if (!(yard && (i === 1 || i === 2))) plane(EW / 4 - .08, EH - .1, glass, M.EX, EH / 2, ez0 + (i + .5) * EW / 4, Math.PI / 2); });
+    if (!yard) {
+      plane(40, 20, new THREE.MeshBasicMaterial({ color: 0xf3f7fb }), M.EX + 4, 4, LZ, -Math.PI / 2);
+      plane(8, 30, new THREE.MeshBasicMaterial({ color: 0xc9ced3 }), M.EX + 4, .002, LZ, 0, -Math.PI / 2);
+    }
+    entrance = { x: M.EX, z: LZ, w: EW, h: EH, leafW: EW / 4, glass: leafGlass, alu };
     const top = sign('SHAMZE MALL', 3.6, .6, '#111111', '#ffc400', null, .4); top.position.set(M.EX - .05, 3.75, LZ); top.rotation.y = -Math.PI / 2; scene.add(top);
     plane(2.6, 1.6, std(0x2d3036, .95), M.EX - 1, .005, LZ, 0, -Math.PI / 2); // door mat
     // directory by the entrance
@@ -136,25 +144,34 @@ export function createMall({ scene, renderer, here, base = '' }) {
     dir.position.set(0, 1.15, .071); tot.add(dir); solid(tot);
   }
   // benches + planters near the fronts, clear of the walk between the doors and from the entrance
-  const wood = std(0xa77a4f, .55), metal = std(0x30333a, .35, .8), pot = std(0x3a3f45, .6, .2), leaf = std(0x3f7d3a, .8);
-  [[-6.2, M.Z0 + 1.6, 0], [6.2, M.Z0 + 1.6, 0], [-6.2, M.Z1 - 1.6, Math.PI], [6.2, M.Z1 - 1.6, Math.PI]].forEach(([x, z, ry]) => {
+  // benches: hardwood slats on brushed-steel frames; planters: a real potted plant (Poly Haven, CC0) in a terracotta pot
+  const slat = pbr('okoume_veneer', 1.2, .08, { color: 0xc39268, roughness: .75, clearcoat: .25, clearcoatRoughness: .4 });
+  const steel = std(0xa3a8ae, .32, .9);
+  function bench(x, z, ry) {
     const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = ry; scene.add(b);
-    box(2, .08, .55, wood, 0, .46, 0, b); box(2, .4, .06, wood, 0, .72, -.27, b);
-    [-.85, .85].forEach(bx => box(.06, .46, .5, metal, bx, .23, 0, b));
-    solid(b);
-  });
-  { // the wing: a bench under the poster, between two planters
-    const b = new THREE.Group(); b.position.set(22, 0, M.Z0 + 1.6); scene.add(b);
-    box(2, .08, .55, wood, 0, .46, 0, b); box(2, .4, .06, wood, 0, .72, -.27, b);
-    [-.85, .85].forEach(bx => box(.06, .46, .5, metal, bx, .23, 0, b));
+    for (let i = 0; i < 6; i++) box(2.1, .035, .07, slat, 0, .45, -.2 + i * .082, b);                 // seat
+    const back = new THREE.Group(); back.position.set(0, .5, -.25); back.rotation.x = -.16; b.add(back);
+    for (let i = 0; i < 4; i++) box(2.1, .075, .03, slat, 0, .1 + i * .095, 0, back);                 // backrest
+    [-.85, .85].forEach(bx => {                                                                         // steel ends
+      box(.05, .43, .05, steel, bx, .215, .2, b); box(.05, .85, .05, steel, bx, .425, -.24, b);
+      box(.05, .04, .5, steel, bx, .425, -.02, b); box(.05, .03, .5, steel, bx, .015, -.02, b);
+    });
+    box(1.75, .04, .04, steel, 0, .42, -.02, b);
     solid(b);
   }
-  [[-9.2, M.Z0 + 1.6], [9.2, M.Z0 + 1.6], [-9.2, M.Z1 - 1.6], [9.2, M.Z1 - 1.6], [18.6, M.Z0 + 1.6], [25.2, M.Z0 + 1.6]].forEach(([x, z]) => {
-    const p = new THREE.Group(); p.position.set(x, 0, z); scene.add(p);
-    box(1, .6, 1, pot, 0, .3, 0, p);
-    for (let i = 0; i < 9; i++) mesh(new THREE.SphereGeometry(.22 + (i % 3) * .05, 12, 10), leaf, Math.cos(i * 2.4) * .25, .75 + (i % 4) * .14, Math.sin(i * 2.4) * .25, p);
-    solid(p);
-  });
+  [[-6.2, M.Z0 + 1.6, 0], [6.2, M.Z0 + 1.6, 0], [-6.2, M.Z1 - 1.6, Math.PI], [6.2, M.Z1 - 1.6, Math.PI], [22, M.Z0 + 1.6, 0]].forEach(([x, z, ry]) => bench(x, z, ry));
+  const plantSpots = [[-9.2, M.Z0 + 1.6], [9.2, M.Z0 + 1.6], [-9.2, M.Z1 - 1.6], [9.2, M.Z1 - 1.6], [18.6, M.Z0 + 1.6], [25.2, M.Z0 + 1.6]];
+  plantSpots.forEach(([x, z]) => colliders.push(new THREE.Box3(new THREE.Vector3(x - .5, 0, z - .5), new THREE.Vector3(x + .5, 1.4, z + .5))));
+  new GLTFLoader().load(`${base}assets/models/potted_plant_02/potted_plant_02.gltf`, g => {
+    const src = g.scene, bb = new THREE.Box3().setFromObject(src), k = 1.7 / (bb.max.y - bb.min.y);
+    src.traverse(o => { if (o.isMesh) { o.receiveShadow = true; if (o.material.map) o.material.map.anisotropy = 8; } });
+    plantSpots.forEach(([x, z], i) => {
+      const p = src.clone(); p.scale.setScalar(k); p.rotation.y = i * 1.7;
+      p.position.set(x, -bb.min.y * k, z);
+      const c = new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3()); p.position.x += x - c.x; p.position.z += z - c.z;
+      scene.add(p);
+    });
+  }, undefined, e => console.error(e));
 
   /* ---------- shop fronts with automatic sliding doors ---------- */
   const doors = [];
@@ -198,7 +215,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
   const local = (d, x, z) => { const dx = x - d.x, dz = z - d.z; return { lx: dx * d.cos - dz * d.sin, lz: dx * d.sin + dz * d.cos }; };
 
   const shamzeSign = sign('SHAMZE STORE', 4.6, .75, '#111111', '#ffc400', null, .45);
-  const dShamze = storefront('electronics', { z: M.Z0, ry: 0 }, {
+  const dShamze = storefront('electronics', { z: M.Z0, ry: 0, reach: 12 }, {
     facade: std(0x1b1d21, .55, .2), band: std(0xffc400, .5), strip: new THREE.MeshBasicMaterial({ color: 0xffc400, side: THREE.DoubleSide }),
     sign: shamzeSign,
     extra: g => { const t = sign('מוצרי חשמל · טלוויזיות · מטבח', 3.4, .32, '#ffc400', '#111111', null, .3); t.position.set(0, 3.22, M.T + .03); g.add(t); },
@@ -302,7 +319,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
   /* ---------- אופנה ועוד, the clothing store: its front on the wing's z = 18 side, the room behind it ---------- */
   // (its racks, clothes, mannequins and fitting rooms are built by mall/clothes-store.js: in full on /clothes/, as a light stand-in elsewhere)
   const CX0 = M.LX, CX1 = M.EX, CZ0 = M.Z1, CZ1 = M.Z1 + 16, CXC = (CX0 + CX1) / 2, CZC = (CZ0 + CZ1) / 2, CW = CX1 - CX0, CD = CZ1 - CZ0, CH = 4;
-  const dClothes = storefront('clothes', { x: CXC, z: M.Z1, ry: Math.PI, hw: CW / 2 }, {
+  const dClothes = storefront('clothes', { x: CXC, z: M.Z1, ry: Math.PI, hw: CW / 2, reach: CW / 2 }, {
     facade: std(0xead9cc, .75), band: std(0xa8442f, .5), strip: new THREE.MeshBasicMaterial({ color: 0xa8442f, side: THREE.DoubleSide }),
     sign: sign('אופנה ועוד', 3.8, .85, '#a8442f', '#fff6ee', null, .45), signY: 3.68,
     extra: g => { const t = sign('נשים · גברים · ילדים · נעליים · תיקים', 3.2, .3, '#3b2a24', '#f3e6dc', null, .3); t.position.set(0, 3.12, M.T + .03); g.add(t); },
@@ -330,6 +347,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
   // the doorway of a front: just inside the shop up to just out in the lobby, between the posts (in the door's own frame)
   const gap = (d, x, z, R) => { const { lx, lz } = local(d, x, z); return Math.abs(lx) <= M.DW - R && lz > -R - .05 && lz < M.T + R + .05; };
   // the lobby, an open doorway, the first steps into SHAMZE (its own page has the rest of it), the bookstore's, toy shop's and clothing store's floors
+  const extraWalk = [];   // more floor added by a page (the lobby page's courtyard): functions (x, z, R) => true where one may stand
   function walkable(x, z, R = .3) {
     let ok = false;
     if (z >= M.Z0 + M.T + R && z <= M.Z1 - M.T - R && x >= -M.LX + M.T + R && x <= M.EX - R) ok = true;
@@ -341,6 +359,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
     else if (z >= B0 + R && z <= B1 - R && Math.abs(x) <= 12 - R) ok = true;
     else if (x >= TX0 + R && x <= TX1 - R && z >= TZ0 + R && z <= TZ1 - R) ok = true;
     else if (x >= CX0 + R && x <= CX1 - R && z >= CZ0 + R && z <= CZ1 - R) ok = true;
+    else if (extraWalk.some(f => f(x, z, R))) ok = true;
     if (!ok) return false;
     for (const b of colliders) if (x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R) return false;
     return true;
@@ -390,7 +409,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
     if (s && s.to === here && Date.now() - s.t < 15000) arrival = s;
   } catch (e) { }
   const shotEl = document.getElementById('mallShot');
-  const mall = { doors, colliders, walkable, toast, frozen: false, arrival, shamzeDoor: dShamze, booksDoor: dBooks, toysDoor: dToys, clothesDoor: dClothes, urlOf };
+  const mall = { doors, colliders, walkable, toast, frozen: false, arrival, shamzeDoor: dShamze, booksDoor: dBooks, toysDoor: dToys, clothesDoor: dClothes, urlOf, entrance, extraWalk };
   let frames = 0, waitT = 0, fadeT = -1, carried = null, carryT = 0, keysRef = null, goTo = null, leaving = false;
 
   // put the camera where the last page left it; returns the saved state (or null on a normal visit)

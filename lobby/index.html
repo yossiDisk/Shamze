@@ -30,12 +30,16 @@
 <div id="hud">טוען…</div>
 <div id="overlay">
   <h1>SHAMZE <span style="color:#ffc400">MALL</span></h1>
-  <p>ברוכים הבאים לקניון – גשו לדלתות של חנות והן ייפתחו<br><b>↑ ↓</b> – קדימה/אחורה · <b>← →</b> – סיבוב במקום · <b>W A S D</b> + <b>עכבר</b> · <b>Shift</b> – מהר יותר<br><b>Q</b> – איכות גרפיקה · <b>Esc</b> – עצירה</p>
+  <p>ברוכים הבאים לקניון – גשו לדלתות של חנות והן ייפתחו<br><b>↑ ↓</b> – קדימה/אחורה · <b>← →</b> – סיבוב במקום · <b>W A S D</b> + <b>עכבר</b> · <b>Shift</b> – מהר יותר<br>מאחוריכם – יציאה לחצר, שם מזג האוויר משתנה<br><b>Q</b> – איכות גרפיקה · <b>Esc</b> – עצירה</p>
   <div class="go">לחצו כדי להיכנס לקניון</div>
 </div>
 <script type="module">
-import { startPage } from '../mall/engine.js';
-startPage({ here: 'lobby', spawn: { x: 28.4, z: 13, yaw: Math.PI / 2 } });
+import { startPage, BASE } from '../mall/engine.js';
+import { buildCourtyard } from '../mall/courtyard.js';
+let yard;
+startPage({ here: 'lobby', spawn: { x: 28.4, z: 13, yaw: Math.PI / 2 },
+  build(scene, mall) { yard = buildCourtyard(scene, mall, BASE); },     // the courtyard outside the entrance, with its weather
+  frame(dt, ctx) { yard.update(dt, ctx.camera.position); } });
 </script>
 </body>
 </html>
