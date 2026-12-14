@@ -133,7 +133,7 @@ function gondola(x, z, ry, len, listA, listB, titleA, titleB, keyA, keyB) {
 const C = TOY_CATEGORIES;
 wallShelf(X0, ZC, Math.PI / 2, 11, ALL, 'המומלצים שלנו', 'board');                                  // back wall: a bit of everything
 wallShelf(-22.6, Z0, 0, 11, idx('vehicles'), C.vehicles, 'vehicles');                                   // the SHAMZE side
-wallShelf(-22.6, Z1, Math.PI, 11, idx(['outdoor', 'edu']), `${C.outdoor} · ${C.edu}`, 'outdoor');     // the Steimatzky side
+wallShelf(-22.6, Z1, Math.PI, 11, idx(['outdoor', 'edu']), `${C.outdoor} · ${C.edu}`, 'outdoor');     // the bookstore side
 gondola(-23, 8.6, 0, 6, idx('board'), idx('puzzle'), C.board, C.puzzle, 'board', 'puzzle');           // A faces the middle
 gondola(-23, 17.4, Math.PI, 6, idx('build'), idx('edu').concat(idx('board')), C.build, `${C.edu} · ${C.board}`, 'build', 'edu');
 

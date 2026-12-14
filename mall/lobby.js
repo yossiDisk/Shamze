@@ -1,7 +1,7 @@
 /* SHAMZE MALL: the lobby and shop fronts shared by every page — /lobby/ (where every visit starts),
-   /electronics/ (SHAMZE STORE) and /books/ (Steimatzky). New shops get a page of their own plus a front here.
+   /electronics/ (SHAMZE STORE) and /books/ (ספרים ועוד, the bookstore). New shops get a page of their own plus a front here.
    All pages use one world frame: SHAMZE fills z -8..8 with its glass front at z = 8, the lobby runs z 8..18
-   (mall entrance at its +x end), and Steimatzky's front is at z = 18 with the shop behind it (z 18..34).
+   (mall entrance at its +x end), and the bookstore's front is at z = 18 with the shop behind it (z 18..34).
    The toy shop, בלגן שמח (/toys/), closes the -x end: its front is on the x = -14 wall and the shop fills x -30..-14, z 5..21.
    A front is placed by position and rotation ({ x, z, ry }); its local +z always points into the lobby, and the door
    tests work in those local coordinates, so a front can stand on a z wall or an x wall.
@@ -107,7 +107,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
       text(g, 'SHAMZE MALL', w / 2, 60, 44, '#ffc400');
       text(g, 'מדריך החנויות', w / 2, 175, 36, '#111');
       g.fillStyle = '#ffc400'; g.fillRect(30, 225, w - 60, 140); text(g, 'SHAMZE STORE', w / 2, 272, 40, '#111'); text(g, 'מוצרי חשמל · מימין', w / 2, 327, 28, '#111', 600);
-      g.fillStyle = '#123a6b'; g.fillRect(30, 385, w - 60, 140); text(g, 'סטימצקי', w / 2, 432, 44, '#fff'); text(g, 'ספרים · משמאל', w / 2, 487, 28, '#fff', 600);
+      g.fillStyle = '#1f4d3a'; g.fillRect(30, 385, w - 60, 140); text(g, 'ספרים ועוד', w / 2, 432, 44, '#fff'); text(g, 'ספרים · משמאל', w / 2, 487, 28, '#fff', 600);
       g.fillStyle = '#ffd23f'; g.fillRect(30, 545, w - 60, 140);
       { const s = 'בלגן שמח', cols = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#e6194b', '#4363d8', '#3cb44b'];
         g.font = `900 46px system-ui, -apple-system, Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.direction = 'ltr';
@@ -178,14 +178,14 @@ export function createMall({ scene, renderer, here, base = '' }) {
     sign: shamzeSign,
     extra: g => { const t = sign('מוצרי חשמל · טלוויזיות · מטבח', 3.4, .32, '#ffc400', '#111111', null, .3); t.position.set(0, 3.22, M.T + .03); g.add(t); },
   });
-  const booksSign = sign('סטימצקי', 3.8, .85, '#123a6b', '#ffffff', null, .45);
+  const booksSign = sign('ספרים ועוד', 3.8, .85, '#1f4d3a', '#ffffff', null, .45);
   const dBooks = storefront('books', { z: M.Z1, ry: Math.PI }, {
-    facade: std(0xece6da, .7), band: std(0x123a6b, .5), strip: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+    facade: std(0xece6da, .7), band: std(0x1f4d3a, .5), strip: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
     sign: booksSign, signY: 3.68,
-    extra: g => { const t = sign('ספרים · מתנות · משחקים', 3, .3, '#123a6b', '#ffffff', null, .3); t.position.set(0, 3.12, M.T + .03); g.add(t); },
+    extra: g => { const t = sign('ספרים · מתנות · משחקים', 3, .3, '#1f4d3a', '#ffffff', null, .3); t.position.set(0, 3.12, M.T + .03); g.add(t); },
   });
 
-  /* ---------- Steimatzky's shop: the room (its stands and books are built by its own page, /books/) ---------- */
+  /* ---------- the bookstore's shop: the room (its stands and books are built by its own page, /books/) ---------- */
   const B0 = M.Z1, B1 = M.Z1 + M.BD, BZ = (B0 + B1) / 2, BH = 4;
   {
     const fl = pbr('okoume_veneer', 24 / 2.2, M.BD / 2.2, { roughness: .75, clearcoat: .35, clearcoatRoughness: .3 });
@@ -200,7 +200,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
     const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 2 });
     for (let x = -9; x <= 9; x += 4.5) for (let z = B0 + 3; z <= B1 - 2; z += 3.5) plane(1.2, .6, pm, x, BH - .01, z, 0, Math.PI / 2);
     [[-5, BZ], [5, BZ]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff0dc, 6, 13, 1.6); l.position.set(x, BH - .4, z); scene.add(l); });
-    const back = sign('סטימצקי', 4.2, .9, '#123a6b', '#ffffff', null, .3); back.position.set(0, 2.4, B1 - .04); scene.add(back);
+    const back = sign('ספרים ועוד', 4.2, .9, '#1f4d3a', '#ffffff', null, .3); back.position.set(0, 2.4, B1 - .04); scene.add(back);
   }
 
   // the shop floor seen through the glass: the bookstore page builds it in full, the others a light stand-in of the same layout
@@ -263,7 +263,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
     };
     plane(TDP, TH, wallTex(TDP, '#bfeee0'), TX0, TH / 2, TZC, Math.PI / 2);            // back wall
     plane(TW, TH, wallTex(TW, '#ffd9c7'), TXC, TH / 2, TZ0, 0);                        // the side by SHAMZE
-    plane(TW, TH, wallTex(TW, '#cfe6ff'), TXC, TH / 2, TZ1, Math.PI);                  // the side by Steimatzky
+    plane(TW, TH, wallTex(TW, '#cfe6ff'), TXC, TH / 2, TZ1, Math.PI);                  // the side by the bookstore
     const fw = std(0xfff2b8, .9);                                                       // the inside of the front, around the doors
     [-1, 1].forEach(s => plane((TDP - 6) / 2, TH, fw, TX1, TH / 2, LZ + s * (3 + (TDP - 6) / 4), -Math.PI / 2));
     plane(6, TH - 2.95, fw, TX1, (TH + 2.95) / 2, LZ, -Math.PI / 2);
@@ -277,7 +277,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
   /* ---------- walking ---------- */
   // the doorway of a front: just inside the shop up to just out in the lobby, between the posts (in the door's own frame)
   const gap = (d, x, z, R) => { const { lx, lz } = local(d, x, z); return Math.abs(lx) <= M.DW - R && lz > -R - .05 && lz < M.T + R + .05; };
-  // the lobby, an open doorway, the first steps into SHAMZE (its own page has the rest of it), Steimatzky's floor, the toy shop's floor
+  // the lobby, an open doorway, the first steps into SHAMZE (its own page has the rest of it), the bookstore's floor, the toy shop's floor
   function walkable(x, z, R = .3) {
     let ok = false;
     if (z >= M.Z0 + M.T + R && z <= M.Z1 - M.T - R && x >= -M.LX + M.T + R && x <= M.LX - R) ok = true;

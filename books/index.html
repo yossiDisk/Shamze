@@ -2,14 +2,14 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>סטימצקי – SHAMZE MALL</title>
+<title>ספרים ועוד – SHAMZE MALL</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff}
   #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,.8));cursor:pointer;text-align:center;gap:14px}
   #overlay h1{margin:0;font-size:44px;letter-spacing:1px}
   #overlay p{margin:0;opacity:.9;line-height:1.8;font-size:15px}
-  #overlay .go{margin-top:8px;padding:12px 28px;background:#fff;color:#123a6b;border-radius:30px;font-weight:700;font-size:18px}
+  #overlay .go{margin-top:8px;padding:12px 28px;background:#fff;color:#1f4d3a;border-radius:30px;font-weight:700;font-size:18px}
   #hud{position:fixed;top:10px;right:10px;font-size:12px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:6px;line-height:1.6}
   #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.75;box-shadow:0 0 3px #000}
   #info{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(15,15,20,.82);border-right:4px solid #5aa9ff;
@@ -44,11 +44,11 @@ if(!ok&&!/[?&]direct\b/.test(location.search))location.replace(new URL('../lobby
 <div id="ring"></div>
 <div id="info"><div class="n"></div><div class="a"></div><div class="p"></div><div class="z"></div><div class="h"></div></div>
 <div id="overlay">
-  <h1>סטימצקי</h1>
+  <h1>ספרים ועוד</h1>
   <p><b>↑ ↓</b> – קדימה/אחורה · <b>← →</b> – סיבוב במקום · <b>W A S D</b> + <b>עכבר</b> · <b>Shift</b> – מהר יותר<br>
   כוונו לספר כדי לראות את שמו ואת מחירו<br>
   <b>החזיקו רווח</b> – להרים ספר ליד · שוב – להחזיר אותו למקום · <b>רווח קצר</b> – להפוך ולקרוא את הכריכה האחורית<br>
-  <b>Enter</b> – עמוד הספר באתר סטימצקי<br>
+  <b>Enter</b> – עמוד הספר באתר steimatzky.co.il<br>
   צאו ללובי כדי לחזור לקניון · <b>Q</b> – איכות גרפיקה · <b>Esc</b> – עצירה</p>
   <div class="go">לחצו כדי להיכנס</div>
   <p style="font-size:11px;opacity:.55;max-width:760px">ספרים, כריכות ומחירים: steimatzky.co.il (דצמבר 2026) · טקסטורות: Poly Haven (CC0)</p>
@@ -58,7 +58,7 @@ import * as THREE from 'three';
 import { startPage, BASE } from '../mall/engine.js';
 import { buildBooksStore, fmt } from '../mall/books-store.js';
 
-/* ================= Steimatzky: stands and real books, pick up / flip / put back ================= */
+/* ================= Bookstore: stands and real books, pick up / flip / put back ================= */
 // the shop floor itself (stands, books, signs) is in mall/books-store.js, shared with the lobby's view through the glass
 const pickables = [];
 let MALL = null, STORE = null;

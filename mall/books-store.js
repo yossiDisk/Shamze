@@ -1,4 +1,4 @@
-/* Steimatzky's shop floor: wall bookcases, display tables, tiered stands, the counter and the signs, with the real books.
+/* The bookstore's floor (ספרים ועוד): wall bookcases, display tables, tiered stands, the counter and the signs, with the real books.
    One layout for every page: the bookstore page (/books/) builds it in full — sharp covers, books you can pick up —
    and the other pages build the same thing as a light stand-in seen through the glass from the lobby
    (proxy: small cover thumbnails, nothing pickable, no colliders), so the shop looks the same from outside and in. */
@@ -8,7 +8,7 @@ import { BOOKS } from './books-data.js';
 export const fmt = p => p.toFixed(2) + ' ₪';
 
 export function buildBooksStore(scene, { base: BASE, proxy = false, colliders = null }) {
-const Z0 = 18, Z1 = 34, BLUE = '#123a6b';
+const Z0 = 18, Z1 = 34, BLUE = '#1f4d3a';
 const tex = new THREE.TextureLoader();
 const std = (color, roughness = .6, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
 function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw && draw(c.getContext('2d'), w, h); return c; }
@@ -26,7 +26,7 @@ const MAT = {
   birch: wood(0xf4ece0, 1.5, .25, { clearcoat: 0 }), birchSide: wood(0xf1e8db, .2, 1, { clearcoat: 0 }),
   backPanel: std(0xe9e2d6, .85), plinth: std(0x2b2e33, .6, .2), steel: std(0x2a2d32, .35, .7),
   acrylic: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .05, transparent: true, opacity: .25, depthWrite: false }),
-  pages: std(0xf3ecdc, .92), blue: std(0x123a6b, .5),
+  pages: std(0xf3ecdc, .92), blue: std(0x1f4d3a, .5),
 };
 
 /* ---------- one book: a box sized like the real thing; cover, spine with the title, back cover with the details ---------- */
@@ -56,7 +56,7 @@ function lookOf(b) {
     g.font = `800 40px ${FONT}`; g.fillText(b.title, 90, -6, h * .62);
     g.font = `500 24px ${FONT}`; g.globalAlpha = .85; g.fillText(b.author.split(',')[0], -h * .33, -4, h * .26);
     g.restore();
-    g.fillStyle = fg; g.globalAlpha = .9; g.font = `700 15px ${FONT}`; g.textAlign = 'center'; g.direction = 'rtl'; g.fillText('סטימצקי', w / 2, h - 22);
+    g.fillStyle = fg; g.globalAlpha = .9; g.font = `700 15px ${FONT}`; g.textAlign = 'center'; g.direction = 'rtl'; g.fillText('ספרים ועוד', w / 2, h - 22);
     g.globalAlpha = 1; spineT.needsUpdate = true;
   };
   drawSpine();
@@ -97,8 +97,8 @@ function drawBack(b) {
     const by = H - 210;
     g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, by - 30, W, 240);
     g.fillStyle = '#ffffff'; g.font = `800 64px ${FONT}`; g.fillText(fmt(b.price), R, by + 70);
-    g.font = `500 24px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText('מחיר באתר סטימצקי · דצמבר 2026', R, by + 112);
-    g.font = `800 30px ${FONT}`; g.fillStyle = '#ffffff'; g.fillText('סטימצקי', R, by + 160);
+    g.font = `500 24px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText('מקור המחיר: steimatzky.co.il · דצמבר 2026', R, by + 112);
+    g.font = `800 30px ${FONT}`; g.fillStyle = '#ffffff'; g.fillText('ספרים ועוד', R, by + 160);
     const bx = M, bw = 250, bh = 120; g.fillStyle = '#fff'; g.fillRect(bx, by, bw, bh + 40);
     g.fillStyle = '#111'; let x = bx + 14; const digits = ('729' + b.id).split('').map(Number);
     for (let i = 0; x < bx + bw - 16; i++) { const d = digits[i % digits.length], lw = 2 + (d % 3) * 2; if (i % 2 === 0) g.fillRect(x, by + 10, lw, bh - 10); x += lw + 2 + ((d * 7) % 3); }
