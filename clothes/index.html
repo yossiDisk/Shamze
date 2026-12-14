@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>אופנה ועוד – בגדים, נעליים ותיקים – SHAMZE MALL</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff}
+  #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,rgba(40,20,14,.45),rgba(0,0,0,.82));cursor:pointer;text-align:center;gap:14px}
+  #overlay h1{margin:0;font-size:46px;letter-spacing:1px;color:#f6ece3}
+  #overlay h1 span{color:#e08b6f}
+  #overlay p{margin:0;opacity:.9;line-height:1.8;font-size:15px}
+  #overlay .go{margin-top:8px;padding:12px 28px;background:#a8442f;color:#fff6ee;border-radius:30px;font-weight:700;font-size:18px}
+  #hud{position:fixed;top:10px;right:10px;font-size:12px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:6px;line-height:1.6}
+  #quests{position:fixed;top:60px;left:10px;font-size:13px;background:rgba(30,18,14,.72);padding:8px 12px;border-radius:8px;line-height:1.7;max-width:300px;display:none;backdrop-filter:blur(4px)}
+  #quests b{color:#ffb79e}
+  #quests .req{display:flex;gap:8px;align-items:center;margin-top:4px;border-top:1px solid rgba(255,255,255,.15);padding-top:6px}
+  #quests .req img{width:36px;height:48px;object-fit:cover;border-radius:4px;background:#fff;flex:none}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.75;box-shadow:0 0 3px #000}
+  #info{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(20,14,12,.86);border-right:4px solid #c0583f;
+    padding:12px 20px;border-radius:8px;min-width:300px;max-width:600px;display:none;backdrop-filter:blur(6px)}
+  #info .row{display:flex;gap:14px;align-items:center}
+  #info img.t{width:54px;height:72px;border-radius:6px;object-fit:cover;background:#fff;flex:none}
+  #info img.t[src=""]{display:none}
+  #info .n{font-size:17px;font-weight:600}
+  #info .b{font-size:12px;letter-spacing:.5px;opacity:.75;margin-top:1px}
+  #info .p{font-size:22px;color:#ffb79e;font-weight:800;margin-top:2px}
+  #info .p s{font-size:14px;color:#bbb;font-weight:400;margin-right:6px}
+  #info .z{font-size:12px;opacity:.72;margin-top:2px}
+  #info .h{font-size:13px;margin-top:6px;opacity:.92}
+  #info .h kbd{background:#f3d9cc;color:#4a1d12;border-radius:4px;padding:1px 7px;font-weight:700;font-family:inherit}
+  #ring{position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;display:none;
+    background:conic-gradient(#e0704f var(--p,0%), rgba(255,255,255,.25) 0);
+    -webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px)}
+  #mallShot{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:50;pointer-events:none}
+  html.arriving #mallShot{display:block} html.arriving #overlay{display:none}
+</style>
+<script>/* arriving through a door from another mall page: show the last frame at once, so the switch is not seen.
+   Every visit starts at the mall entrance, so coming here any other way goes to the lobby (?direct skips that, for testing) */
+(function(){var ok=false;try{var s=JSON.parse(sessionStorage.getItem('shamze.mall.walk')||'null');if(s&&s.to==='clothes'&&Date.now()-s.t<15000){ok=true;document.documentElement.classList.add('arriving');window.__mallShot=s.shot||'';}}catch(e){}
+if(!ok&&!/[?&]direct\b/.test(location.search))location.replace(new URL('../lobby/',location.href).href);})();</script>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<img id="mallShot" alt=""><script>if(window.__mallShot)document.getElementById('mallShot').src=window.__mallShot;</script>
+<div id="cross"></div>
+<div id="hud">טוען…</div>
+<div id="quests"></div>
+<div id="ring"></div>
+<div id="info"><div class="row"><img class="t" alt="" src=""><div><div class="n"></div><div class="b"></div><div class="p"></div><div class="z"></div></div></div><div class="h"></div></div>
+<div id="overlay">
+  <h1>אופנה <span>ועוד</span></h1>
+  <p><b>↑ ↓</b> – קדימה/אחורה · <b>← →</b> – סיבוב במקום · <b>W A S D</b> + <b>עכבר</b> · <b>Shift</b> – מהר יותר<br>
+  כוונו לבגד, לנעל או לתיק כדי לראות שם, מותג, מחיר, צבעים ומידות<br>
+  <b>Enter</b> – עמוד המוצר באתר terminalx.com (בכרטיסייה חדשה)<br>
+  <b>החזיקו רווח</b> – לקחת פריט ביד · מול הבובות – להלביש אותן · שוב רווח ארוך – להחזיר למקום<br>
+  מול בובה: <b>רווח ארוך</b> על פריט – להוריד אותו · <b>R</b> – להפשיט את כל הבובה<br>
+  משימות: בגדים נופלים מהקולב – הרימו והחזירו למתלה · ערמות מתבלגנות – קפלו · לקוחות בתאי המדידה מבקשים פריטים<br>
+  צאו ללובי כדי לחזור לקניון · <b>Q</b> – איכות גרפיקה · <b>Esc</b> – עצירה</p>
+  <div class="go">לחצו כדי להיכנס</div>
+  <p style="font-size:11px;opacity:.55;max-width:760px">מוצרים, תמונות ומחירים: terminalx.com (14 בדצמבר 2026) · המחירים בש"ח כפי שהופיעו באתר באותו יום, ועשויים להשתנות · החנות אינה קשורה לאתר, רק מקשרת לעמודי המוצרים בו · טקסטורות: Poly Haven (CC0)</p>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { startPage, BASE } from '../mall/engine.js';
+import { buildClothesStore, fmt } from '../mall/clothes-store.js';
+
+/* ================= אופנה ועוד: aim for details, Enter for the product page, long Space to take / dress / put back ================= */
+// the shop floor (racks, clothes, mannequins, fitting rooms) is in mall/clothes-store.js, shared with the lobby's view through the glass
+let MALL = null, STORE = null;
+const HOLD = .5, infoBox = document.getElementById('info'), ringEl = document.getElementById('ring'), questEl = document.getElementById('quests');
+const tEl = infoBox.querySelector('.t'), nEl = infoBox.querySelector('.n'), bEl = infoBox.querySelector('.b'), pEl = infoBox.querySelector('.p'), zEl = infoBox.querySelector('.z'), hEl = infoBox.querySelector('.h');
+const ray = new THREE.Raycaster(); ray.far = 3.4;
+const CENTER = new THREE.Vector2(), _f = new THREE.Vector3(), _v = new THREE.Vector3();
+const highlight = new THREE.Box3Helper(new THREE.Box3(), 0xe0704f); highlight.visible = false;
+const homeMark = new THREE.Box3Helper(new THREE.Box3(), 0x3cdc78); homeMark.visible = false;
+let target = null, holding = null, holdT = 0, spaceFired = false, frameN = 0, cam = null, added = false, aimables = [];
+const fallen = [];                       // { card, mesh }
+const score = { hung: 0, folded: 0, served: 0 };
+const timers = [];                       // [seconds left, fn]
+const HAND_POS = new THREE.Vector3(.17, -.17, -.55), HAND_Q = new THREE.Quaternion();
+const playing = () => document.getElementById('overlay').style.display === 'none';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const KBD = s => `<kbd>${s}</kbd>`;
+const PAGE = `${KBD('Enter')} עמוד המוצר באתר terminalx.com`;
+
+/* ---------- tweens (a mesh moving to a pose in its parent's frame) ---------- */
+const tweens = [];
+function tween(o, pos, quat, dur, done, scale = null) {
+  for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].o === o) tweens.splice(i, 1);
+  tweens.push({ o, p0: o.position.clone(), p1: pos.clone(), q0: o.quaternion.clone(), q1: quat.clone(), s0: o.scale.x, s1: scale ?? o.scale.x, t: 0, dur, done });
+}
+function runTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const w = tweens[i]; w.t = Math.min(1, w.t + dt / w.dur); const e = w.t * w.t * (3 - 2 * w.t);
+    w.o.position.lerpVectors(w.p0, w.p1, e); w.o.quaternion.slerpQuaternions(w.q0, w.q1, e); w.o.scale.setScalar(w.s0 + (w.s1 - w.s0) * e);
+    if (w.t >= 1) { tweens.splice(i, 1); w.done && w.done(); }
+  }
+}
+
+/* ---------- what the crosshair is on ---------- */
+function findTarget() {
+  ray.setFromCamera(CENTER, cam);
+  const list = aimables.concat(fallen.map(f => f.mesh));
+  const hits = ray.intersectObjects(list, true);
+  for (const h of hits) {
+    if (h.object === STORE.garments) { const c = STORE.cardOf(h.faceIndex); if (c && c.visible) return { card: c }; continue; }
+    if (h.object.userData.fallen) return { fallen: h.object.userData.fallen };
+    let o = h.object;
+    while (o && !o.userData.wear && !o.userData.mannequin && !o.userData.alcove && !o.userData.fixture) o = o.parent;
+    if (!o) continue;
+    if (o.userData.wear) return { mq: o.userData.wear.mq, slot: o.userData.wear.slot };
+    if (o.userData.mannequin) return { mq: o.userData.mannequin };
+    if (o.userData.alcove) return { alcove: o.userData.alcove };
+    if (o.userData.fixture) return null;
+  }
+  // nothing under the crosshair: a garment on the floor or a mannequin just ahead, in a narrow cone
+  cam.getWorldDirection(_f); _f.y = 0; _f.normalize();
+  let best = null, bestS = 1e9;
+  const consider = (p, maxD, maxA, t) => {
+    const dx = p.x - cam.position.x, dz = p.z - cam.position.z, d = Math.hypot(dx, dz);
+    if (d > maxD || d < .1) return;
+    const ang = Math.acos(Math.min(1, (dx * _f.x + dz * _f.z) / d)); if (ang > maxA) return;
+    const s = ang * 4 + d; if (s < bestS) { bestS = s; best = t; }
+  };
+  fallen.forEach(f => consider(f.mesh.position, 2.4, .32, { fallen: f }));
+  STORE.mannequins.forEach(mq => consider(mq.aimAt, 2.6, .22, { mq }));
+  return best;
+}
+const keyOf = t => !t ? '' : t.card ? 'c' + t.card.k : t.fallen ? 'f' + t.fallen.card.k : t.mq ? 'm' + t.mq.name + (t.slot || '') : t.alcove ? 'a' + t.alcove.k : '';
+const itemOf = t => !t ? null : t.card ? t.card.item : t.fallen ? t.fallen.card.item : t.mq && t.slot ? STORE.CLOTHES[t.mq.wearing[t.slot]] : t.alcove && t.alcove.request != null ? STORE.CLOTHES[t.alcove.request] : null;
+
+function itemInfo(it, sub = '') {
+  tEl.src = BASE + it.thumb; nEl.textContent = it.name; bEl.textContent = it.brand;
+  pEl.innerHTML = esc(fmt(it.price)) + (it.regularPrice ? `<s>${esc(fmt(it.regularPrice))}</s>` : '');
+  const sizes = it.sizes.length > 8 ? it.sizes.slice(0, 8).join(' · ') + ' …' : it.sizes.join(' · ');
+  zEl.textContent = [STORE.DEPTS[it.dept] + ' · ' + it.type, it.colors.length ? 'צבעים: ' + it.colors.join(', ') : '', sizes && sizes !== 'OS' ? 'מידות: ' + sizes : '', sub].filter(Boolean).join(' · ');
+}
+function showInfo(t) {
+  if (holding && !t) {
+    infoBox.style.display = 'block'; itemInfo(holding.card.item, 'ביד');
+    const far = holding.fromFloor && !nearHome();
+    hEl.innerHTML = far ? `החזירו למתלה המסומן בירוק · ${KBD('רווח')} ארוך – להחזיר · ${PAGE}` : `${KBD('רווח')} ארוך – להחזיר למקום · כוונו לבובה כדי להלביש · ${PAGE}`;
+    return;
+  }
+  if (!t) { infoBox.style.display = 'none'; return; }
+  infoBox.style.display = 'block';
+  if (t.card) {
+    const p = t.card.pile;
+    itemInfo(t.card.item, p ? 'מקופל על השולחן' : '');
+    hEl.innerHTML = holding ? `יש לכם כבר פריט ביד · ${PAGE}`
+      : p && p.messy ? `הערמה מבולגנת! ${KBD('רווח')} ארוך – לקפל · ${PAGE}` : `${KBD('רווח')} ארוך – לקחת ביד · ${PAGE}`;
+  } else if (t.fallen) {
+    itemInfo(t.fallen.card.item, 'נפל על הרצפה');
+    hEl.innerHTML = holding ? 'הניחו קודם את מה שביד' : `${KBD('רווח')} ארוך – להרים ולהחזיר למתלה · ${PAGE}`;
+  } else if (t.mq && t.slot) {
+    itemInfo(STORE.CLOTHES[t.mq.wearing[t.slot]], 'על ' + t.mq.name + ' · ' + STORE.SLOT_NAME[t.slot]);
+    hEl.innerHTML = holding ? `${KBD('רווח')} ארוך – להלביש את ${esc(holding.card.item.name)}` : `${KBD('רווח')} ארוך – להוריד מהבובה · ${KBD('R')} – להפשיט הכול · ${PAGE}`;
+  } else if (t.mq) {
+    tEl.src = ''; nEl.textContent = t.mq.name; bEl.textContent = ''; pEl.textContent = 'בובת תצוגה';
+    const on = Object.keys(t.mq.wearing).map(s => STORE.SLOT_NAME[s]).join(', ');
+    zEl.textContent = on ? 'לובשת: ' + on : 'בלי בגדים';
+    hEl.innerHTML = holding ? `${KBD('רווח')} ארוך – להלביש את ${esc(holding.card.item.name)}` : `קחו פריט ביד (${KBD('רווח')} ארוך) ובואו להלביש · ${KBD('R')} – להפשיט הכול`;
+  } else if (t.alcove) {
+    const a = t.alcove;
+    if (a.request != null) {
+      itemInfo(STORE.CLOTHES[a.request], `תא מדידה ${a.k + 1} מבקש`);
+      hEl.innerHTML = holding && holding.card.i === a.request ? `${KBD('רווח')} ארוך – למסור ללקוח` : `מצאו את הפריט במחלקה, קחו אותו ביד והביאו לכאן · ${PAGE}`;
+    } else { tEl.src = ''; nEl.textContent = `תא מדידה ${a.k + 1}`; bEl.textContent = ''; pEl.textContent = 'פנוי'; zEl.textContent = ''; hEl.textContent = 'לקוחות יבקשו כאן פריטים למדידה'; }
+  }
+}
+function updatePick() {
+  const t = findTarget();
+  if (keyOf(t) !== keyOf(target)) { holdT = 0; ringEl.style.display = 'none'; }
+  target = t;
+  highlight.visible = !!t && !t.alcove;
+  if (t && t.card) highlight.box.copy(t.card.box).expandByScalar(.01);
+  else if (t && t.fallen) highlight.box.setFromObject(t.fallen.mesh).expandByScalar(.01);
+  else if (t && t.mq && t.slot) highlight.box.setFromObject(t.mq.slots[t.slot]).expandByScalar(.01);
+  else if (t && t.mq) highlight.box.setFromObject(t.mq.g).expandByScalar(.01);
+  homeMark.visible = !!holding;
+  if (holding) homeMark.box.copy(holding.card.homeBox).expandByScalar(.03);
+  showInfo(t);
+}
+
+/* ---------- take, put back, dress, fold, serve ---------- */
+function take(c, mesh = null, fromFloor = false) {
+  if (!mesh) {
+    mesh = STORE.looseOf(c); const { p, q } = STORE.pose(c, c.matrix);
+    mesh.position.copy(p); mesh.quaternion.copy(q); cam.parent.add(mesh);
+    STORE.setVisible(c, false);
+  }
+  cam.attach(mesh); holding = { card: c, mesh, fromFloor };
+  tween(mesh, HAND_POS, HAND_Q, .45, null, .62);
+}
+// the thing in the hand flies home and hangs there again
+function putBack(then) {
+  const h = holding; if (!h) return; holding = null;
+  cam.parent.attach(h.mesh);
+  const { p, q } = STORE.pose(h.card);
+  tween(h.mesh, p, q, .5, () => { h.mesh.removeFromParent(); h.mesh.geometry.dispose(); STORE.setVisible(h.card, true); then && then(); }, 1);
+}
+const nearHome = () => holding && Math.hypot(holding.card.homeBox.getCenter(_v).x - cam.position.x, _v.z - cam.position.z) < 2.6;
+function fold(p) { p.messy = false; score.folded++; MALL.toast(`קיפלתם את הערמה! (${score.folded})`, 2); renderQuests(); }
+function dress(mq) {
+  const h = holding, slot = STORE.wear(mq, h.card.i);
+  if (!slot) { MALL.toast('את הפריט הזה אי אפשר להלביש', 2); return; }
+  MALL.toast(`${mq.name}: ${STORE.SLOT_NAME[slot]} – ${h.card.item.name}`, 2.2);
+  if (h.fromFloor) hungBack(false);
+  putBack();
+}
+function hungBack(toast = true) { score.hung++; if (toast) MALL.toast(`החזרתם בגד לקולב! (${score.hung})`, 2); renderQuests(); }
+function serve(a) {
+  const h = holding; holding = null;
+  cam.parent.attach(h.mesh);
+  tween(h.mesh, new THREE.Vector3(a.cx, 1.3, a.z + .7), new THREE.Quaternion(), .6, () => { h.mesh.removeFromParent(); h.mesh.geometry.dispose(); }, .8);
+  if (h.fromFloor) hungBack(false);
+  a.request = null; score.served++; MALL.toast(`הלקוח בתא ${a.k + 1} קיבל את ${h.card.item.name}. תודה! (${score.served})`, 2.6);
+  // the customer tries it on for a while, then the item goes back to its hanger
+  timers.push([4, () => { a.goal = .45; }], [18, () => STORE.setVisible(h.card, true)]);
+  renderQuests(); planRequest(25 + Math.random() * 20);
+}
+function longPress() {
+  const t = target;
+  if (holding) {
+    if (t && t.mq) return dress(t.mq);
+    if (t && t.alcove && t.alcove.request != null) {
+      if (holding.card.i === t.alcove.request) return serve(t.alcove);
+      return MALL.toast(`הלקוח ביקש: ${STORE.CLOTHES[t.alcove.request].name}`, 2.4);
+    }
+    if (holding.fromFloor && !nearHome()) return MALL.toast(`החזירו את הבגד למתלה שלו (${STORE.DEPTS[holding.card.item.dept]}) – הוא מסומן בירוק`, 2.6);
+    const fromFloor = holding.fromFloor; putBack(fromFloor ? () => hungBack() : null); return;
+  }
+  if (!t) return;
+  if (t.card) { if (t.card.pile && t.card.pile.messy) return fold(t.card.pile); return take(t.card); }
+  if (t.fallen) { const f = t.fallen; fallen.splice(fallen.indexOf(f), 1); delete f.mesh.userData.fallen; return take(f.card, f.mesh, true); }
+  if (t.mq && t.slot) { const it = STORE.CLOTHES[t.mq.wearing[t.slot]]; STORE.undress(t.mq, t.slot); return MALL.toast(`הורדתם מהבובה: ${it.name}`, 2); }
+  if (t.mq) return MALL.toast('קחו קודם פריט ביד', 1.8);
+}
+
+/* ---------- side quests: garments fall, piles get messy, customers ask for items ---------- */
+function dropOne() {
+  const busy = new Set(fallen.map(f => f.card)); if (holding) busy.add(holding.card);
+  const reqs = new Set(STORE.alcoves.map(a => a.request));
+  const cand = STORE.cards.filter(c => c.hang && c.visible && !busy.has(c) && !reqs.has(c.i));
+  if (!cand.length) return;
+  const c = cand[Math.floor(Math.random() * cand.length)], mesh = STORE.looseOf(c), { p, q } = STORE.pose(c, c.matrix);
+  mesh.position.copy(p); mesh.quaternion.copy(q); cam.parent.add(mesh); STORE.setVisible(c, false);
+  const n = new THREE.Vector3(0, 0, 1).transformDirection(c.matrix); n.y = 0; n.normalize();
+  const floor = new THREE.Vector3(p.x + n.x * (.4 + Math.random() * .25), .012, p.z + n.z * (.4 + Math.random() * .25));
+  const lie = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, Math.random() * Math.PI * 2, 0, 'YXZ'));
+  const f = { card: c, mesh }; mesh.userData.fallen = f; fallen.push(f);
+  tween(mesh, floor, lie, .75);
+  if (Math.hypot(p.x - cam.position.x, p.z - cam.position.z) < 9) MALL.toast('אופס! בגד נפל מהקולב', 2);
+  renderQuests();
+}
+function messOne() {
+  const cand = STORE.piles.filter(p => !p.messy && p.card.visible); if (!cand.length) return;
+  STORE.messUp(cand[Math.floor(Math.random() * cand.length)]); renderQuests();
+}
+function planRequest(sec) { timers.push([sec, newRequest]); }
+function newRequest() {
+  if (STORE.alcoves.some(a => a.request != null)) return;
+  const a = STORE.alcoves[Math.floor(Math.random() * STORE.alcoves.length)];
+  const cand = [...new Set(STORE.cards.filter(c => c.visible && !c.pile).map(c => c.i))];
+  a.request = cand[Math.floor(Math.random() * cand.length)]; a.goal = 0;
+  MALL.toast(`לקוח בתא מדידה ${a.k + 1} מבקש פריט – ראו למעלה משמאל`, 3);
+  renderQuests();
+}
+function renderQuests() {
+  const a = STORE.alcoves.find(x => x.request != null);
+  questEl.innerHTML = `<div><b>משימות בחנות</b></div>`
+    + `<div>בגדים על הרצפה: ${fallen.length} · הוחזרו לקולב: ${score.hung}</div>`
+    + `<div>ערמות מבולגנות: ${STORE.piles.filter(p => p.messy).length} · קופלו: ${score.folded}</div>`
+    + `<div>לקוחות ששירתתם: ${score.served}</div>`
+    + (a ? `<div class="req"><img src="${BASE + STORE.CLOTHES[a.request].thumb}" alt=""><div>תא מדידה ${a.k + 1} מבקש:<br><b>${esc(STORE.CLOTHES[a.request].name)}</b><br>${esc(STORE.CLOTHES[a.request].brand)} · ${esc(STORE.DEPTS[STORE.CLOTHES[a.request].dept])}</div></div>` : '');
+}
+let questT = 0, nextDrop = 10, nextMess = 22;
+function quests(dt) {
+  questT += dt;
+  if (questT > nextDrop) { if (fallen.length < 2) dropOne(); nextDrop = questT + 35 + Math.random() * 25; }
+  if (questT > nextMess) { if (!STORE.piles.some(p => p.messy)) messOne(); nextMess = questT + 45 + Math.random() * 30; }
+  for (let i = timers.length - 1; i >= 0; i--) if ((timers[i][0] -= dt) <= 0) { const fn = timers[i][1]; timers.splice(i, 1); fn(); }
+}
+
+function interaction(dt, ctx) {
+  cam = ctx.camera; frameN++;
+  if (!added) { cam.parent.add(highlight, homeMark); added = true; planRequest(38); renderQuests(); }
+  runTweens(dt);
+  STORE.update(dt);
+  const active = ctx.playing && !MALL.frozen;
+  questEl.style.display = active ? 'block' : 'none';
+  if (active) {
+    quests(dt);
+    if (frameN % 3 === 0 || holding) updatePick();
+    if (ctx.keys.Space && !spaceFired && (target || holding)) {
+      holdT += dt;
+      if (holdT > .1) { ringEl.style.display = 'block'; ringEl.style.setProperty('--p', Math.min(100, holdT / HOLD * 100) + '%'); }
+      if (holdT >= HOLD) { spaceFired = true; ringEl.style.display = 'none'; longPress(); target = null; updatePick(); }
+    }
+  } else { infoBox.style.display = 'none'; highlight.visible = false; homeMark.visible = false; ringEl.style.display = 'none'; }
+  return { lock: !!holding, lockMsg: 'יש לכם פריט ביד – החזירו אותו למקום לפני היציאה (רווח ארוך)' };
+}
+addEventListener('keyup', e => { if (e.code !== 'Space') return; holdT = 0; spaceFired = false; ringEl.style.display = 'none'; });
+addEventListener('keydown', e => {
+  if (!playing() || e.repeat) return;
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+    const it = itemOf(target) || (holding && holding.card.item);
+    if (it) { e.preventDefault(); window.open(it.url, '_blank', 'noopener'); }
+  }
+  if (e.code === 'KeyR' && target && target.mq) {
+    if (Object.keys(target.mq.wearing).length) { STORE.clear(target.mq); MALL.toast(`הפשטתם את ${target.mq.name}`, 1.8); updatePick(); }
+  }
+});
+window.__clothes = {
+  get STORE() { return STORE; }, get target() { return target; }, get holding() { return holding; }, fallen, score,
+  updatePick, longPress, dropOne, messOne, newRequest,
+};
+
+startPage({
+  here: 'clothes', spawn: { x: 22, z: 19.4, yaw: Math.PI },
+  build(scene, mall, ctx) {
+    MALL = mall;
+    STORE = buildClothesStore(scene, { base: BASE, colliders: mall.colliders });
+    STORE.occluders.forEach(g => g.userData.fixture = true);
+    aimables = [STORE.garments, ...STORE.mannequins.map(m => m.g), ...STORE.alcoves.map(a => a.curtain), ...STORE.occluders];
+    scene.add(ctx.camera);   // the thing in your hand is a child of the camera
+  },
+  frame: (dt, ctx) => interaction(dt, ctx),
+});
+</script>
+</body>
+</html>

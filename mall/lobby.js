@@ -1,8 +1,10 @@
 /* SHAMZE MALL: the lobby and shop fronts shared by every page — /lobby/ (where every visit starts),
-   /electronics/ (SHAMZE STORE) and /books/ (ספרים ועוד, the bookstore). New shops get a page of their own plus a front here.
+   /electronics/ (SHAMZE STORE), /books/ (ספרים ועוד, the bookstore), /toys/ (בלגן שמח) and /clothes/ (אופנה ועוד). New shops get a page of their own plus a front here.
    All pages use one world frame: SHAMZE fills z -8..8 with its glass front at z = 8, the lobby runs z 8..18
    (mall entrance at its +x end), and the bookstore's front is at z = 18 with the shop behind it (z 18..34).
    The toy shop, בלגן שמח (/toys/), closes the -x end: its front is on the x = -14 wall and the shop fills x -30..-14, z 5..21.
+   East of x = 14 the lobby goes on as a wing to x = 30 (M.EX), where the mall entrance is; the clothing store, אופנה ועוד
+   (/clothes/), has its front on the wing's z = 18 side (x 14..30) with the shop behind it (x 14..30, z 18..34).
    A front is placed by position and rotation ({ x, z, ry }); its local +z always points into the lobby, and the door
    tests work in those local coordinates, so a front can stand on a z wall or an x wall.
    Each page owns one side of a door: the lobby page the lobby, a shop page its own floor. When a door starts
@@ -11,7 +13,7 @@
    with the doors as open as they were and fades the still out. Turning back from the doorway hands back the same way. */
 import * as THREE from 'three';
 
-export const M = { LX: 14, Z0: 8, Z1: 18, T: .25, LH: 4.6, MID: 13, DW: 1.25, OH: 2.85, BD: 16 };
+export const M = { LX: 14, EX: 30, Z0: 8, Z1: 18, T: .25, LH: 4.6, MID: 13, DW: 1.25, OH: 2.85, BD: 16 };
 const KEY = 'shamze.mall.walk';
 
 // count pending loads from the start, so an arriving page knows when its textures and models are in
@@ -67,53 +69,69 @@ export function createMall({ scene, renderer, here, base = '' }) {
   const leafGlass = glass.clone(); leafGlass.opacity = .22; leafGlass.color.set(0xb5d6dc);
 
   /* ---------- lobby: floor, ceiling with a skylight, end walls, benches ---------- */
-  const LZ = (M.Z0 + M.Z1) / 2, LD = M.Z1 - M.Z0;
-  const floorMat = pbr('marble_01', M.LX * 2 / 3, LD / 3, { roughness: 1, clearcoat: .9, clearcoatRoughness: .06, color: 0xf6f3ee });
+  const LZ = (M.Z0 + M.Z1) / 2, LD = M.Z1 - M.Z0, LW = M.LX + M.EX, LXC = (M.EX - M.LX) / 2;   // lobby + east wing: x -14..30
+  const floorMat = pbr('marble_01', LW / 3, LD / 3, { roughness: 1, clearcoat: .9, clearcoatRoughness: .06, color: 0xf6f3ee });
   floorMat.normalScale.set(.5, .5);
-  plane(M.LX * 2, LD, floorMat, 0, 0, LZ, 0, -Math.PI / 2);
+  plane(LW, LD, floorMat, LXC, 0, LZ, 0, -Math.PI / 2);
   const ceilMat = std(0xe9ebee, .9);
-  plane(M.LX * 2, LD, ceilMat, 0, M.LH, LZ, 0, Math.PI / 2);
-  // skylight: a long glowing well along the lobby
-  plane(22, 2.4, new THREE.MeshBasicMaterial({ color: 0xf4f8ff }), 0, M.LH - .02, LZ, 0, Math.PI / 2);
-  [[-1.25, 0], [1.25, 0]].forEach(([dz]) => box(22.2, .1, .08, std(0xcfd3d8, .5, .3), 0, M.LH - .06, LZ + dz));
-  [-11.05, 11.05].forEach(x => box(.08, .1, 2.58, std(0xcfd3d8, .5, .3), x, M.LH - .06, LZ));
+  plane(LW, LD, ceilMat, LXC, M.LH, LZ, 0, Math.PI / 2);
+  // skylight: a long glowing well along the lobby and the wing
+  const SK0 = -11, SK1 = M.EX - 3, SKC = (SK0 + SK1) / 2, SKW = SK1 - SK0;
+  plane(SKW, 2.4, new THREE.MeshBasicMaterial({ color: 0xf4f8ff }), SKC, M.LH - .02, LZ, 0, Math.PI / 2);
+  [[-1.25, 0], [1.25, 0]].forEach(([dz]) => box(SKW + .2, .1, .08, std(0xcfd3d8, .5, .3), SKC, M.LH - .06, LZ + dz));
+  [SK0 - .05, SK1 + .05].forEach(x => box(.08, .1, 2.58, std(0xcfd3d8, .5, .3), x, M.LH - .06, LZ));
   // downlights near the shop fronts
   const dl = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dc, emissiveIntensity: 2 });
-  for (let x = -12; x <= 12; x += 3) [M.Z0 + 1.1, M.Z1 - 1.1].forEach(z => {
+  for (let x = -12; x <= M.EX - 2; x += 3) [M.Z0 + 1.1, M.Z1 - 1.1].forEach(z => {
     const c = mesh(new THREE.CircleGeometry(.11, 20), dl, x, M.LH - .01, z); c.rotation.x = Math.PI / 2;
   });
-  [-8, 0, 8].forEach(x => { const l = new THREE.PointLight(0xfff4e6, 7, 13, 1.6); l.position.set(x, M.LH - .5, LZ); scene.add(l); });
+  [-8.5, 1.5, 11.5, 22.5].forEach(x => { const l = new THREE.PointLight(0xfff4e6, 7, 13, 1.6); l.position.set(x, M.LH - .5, LZ); scene.add(l); });
+  // the wing's wall on the SHAMZE side (x 14..30, z = 8): plain wall, skirting and a poster for the clothing store
+  {
+    const ww = std(0xe4e0da, .9), WL = M.EX - M.LX;
+    plane(WL, M.LH, ww, (M.LX + M.EX) / 2, M.LH / 2, M.Z0 + M.T / 2);
+    box(WL, .12, .04, std(0x2b2e33, .6, .3), (M.LX + M.EX) / 2, .06, M.Z0 + M.T / 2 + .02);
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(780, 450, (g, w, h) => {
+      g.fillStyle = '#f3e6dc'; g.fillRect(0, 0, w, h); g.fillStyle = '#a8442f'; g.fillRect(0, 0, w, 16); g.fillRect(0, h - 16, w, 16);
+      text(g, 'אופנה ועוד', w / 2, h * .36, 118, '#a8442f', 900);
+      text(g, 'נשים · גברים · ילדים · נעליים · תיקים', w / 2, h * .62, 36, '#3b2a24', 600);
+      text(g, 'החנות ממול, מיד ליד הכניסה', w / 2, h * .8, 30, '#3b2a24', 500);
+    }) }));
+    poster.position.set(22, 2, M.Z0 + M.T / 2 + .02); scene.add(poster);
+    box(2.7, 1.6, .03, std(0x3b2a24, .5, .2), 22, 2, M.Z0 + M.T / 2 + .004);
+  }
 
   // -x end: the toy shop's front (built with the other fronts below)
-  // +x end: the mall entrance (glass doors, daylight outside) — where every visit starts
+  // +x end of the wing: the mall entrance (glass doors, daylight outside) — where every visit starts
   {
     const ew = std(0xdedbd5, .9), EW = 6, ez0 = LZ - EW / 2, ez1 = LZ + EW / 2, EH = 3.1;
-    plane(ez0 - M.Z0, M.LH, ew, M.LX, M.LH / 2, (M.Z0 + ez0) / 2, -Math.PI / 2);
-    plane(M.Z1 - ez1, M.LH, ew, M.LX, M.LH / 2, (ez1 + M.Z1) / 2, -Math.PI / 2);
-    plane(EW, M.LH - EH, ew, M.LX, (M.LH + EH) / 2, LZ, -Math.PI / 2);
-    [-1, 1].forEach(s => box(.04, .12, ez0 - M.Z0, std(0x2b2e33, .6, .3), M.LX - .02, .06, s < 0 ? (M.Z0 + ez0) / 2 : (ez1 + M.Z1) / 2));
-    for (let i = 0; i <= 4; i++) box(.12, EH, .08, alu, M.LX, EH / 2, ez0 + i * EW / 4);
-    box(.12, .1, EW, alu, M.LX, EH, LZ); box(.12, .06, EW, alu, M.LX, .03, LZ);
-    [0, 1, 2, 3].forEach(i => plane(EW / 4 - .08, EH - .1, glass, M.LX, EH / 2, ez0 + (i + .5) * EW / 4, Math.PI / 2));
-    plane(40, 20, new THREE.MeshBasicMaterial({ color: 0xf3f7fb }), M.LX + 4, 4, LZ, -Math.PI / 2);
-    plane(8, 30, new THREE.MeshBasicMaterial({ color: 0xc9ced3 }), M.LX + 4, .002, LZ, 0, -Math.PI / 2);
-    const top = sign('SHAMZE MALL', 3.6, .6, '#111111', '#ffc400', null, .4); top.position.set(M.LX - .05, 3.75, LZ); top.rotation.y = -Math.PI / 2; scene.add(top);
-    plane(2.6, 1.6, std(0x2d3036, .95), M.LX - 1, .005, LZ, 0, -Math.PI / 2); // door mat
+    plane(ez0 - M.Z0, M.LH, ew, M.EX, M.LH / 2, (M.Z0 + ez0) / 2, -Math.PI / 2);
+    plane(M.Z1 - ez1, M.LH, ew, M.EX, M.LH / 2, (ez1 + M.Z1) / 2, -Math.PI / 2);
+    plane(EW, M.LH - EH, ew, M.EX, (M.LH + EH) / 2, LZ, -Math.PI / 2);
+    [-1, 1].forEach(s => box(.04, .12, ez0 - M.Z0, std(0x2b2e33, .6, .3), M.EX - .02, .06, s < 0 ? (M.Z0 + ez0) / 2 : (ez1 + M.Z1) / 2));
+    for (let i = 0; i <= 4; i++) box(.12, EH, .08, alu, M.EX, EH / 2, ez0 + i * EW / 4);
+    box(.12, .1, EW, alu, M.EX, EH, LZ); box(.12, .06, EW, alu, M.EX, .03, LZ);
+    [0, 1, 2, 3].forEach(i => plane(EW / 4 - .08, EH - .1, glass, M.EX, EH / 2, ez0 + (i + .5) * EW / 4, Math.PI / 2));
+    plane(40, 20, new THREE.MeshBasicMaterial({ color: 0xf3f7fb }), M.EX + 4, 4, LZ, -Math.PI / 2);
+    plane(8, 30, new THREE.MeshBasicMaterial({ color: 0xc9ced3 }), M.EX + 4, .002, LZ, 0, -Math.PI / 2);
+    const top = sign('SHAMZE MALL', 3.6, .6, '#111111', '#ffc400', null, .4); top.position.set(M.EX - .05, 3.75, LZ); top.rotation.y = -Math.PI / 2; scene.add(top);
+    plane(2.6, 1.6, std(0x2d3036, .95), M.EX - 1, .005, LZ, 0, -Math.PI / 2); // door mat
     // directory by the entrance
-    const tot = new THREE.Group(); tot.position.set(M.LX - 2.2, 0, M.Z0 + 1.2); tot.rotation.y = Math.PI / 2; scene.add(tot);
+    const tot = new THREE.Group(); tot.position.set(M.EX - 2.2, 0, M.Z0 + 1.2); tot.rotation.y = Math.PI / 2; scene.add(tot);
     box(.9, 2, .14, std(0x1b1d21, .5, .2), 0, 1, 0, tot);
     const dir = new THREE.Mesh(new THREE.PlaneGeometry(.8, 1.5), new THREE.MeshBasicMaterial({ map: canvasTex(400, 750, (g, w, h) => {
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.fillRect(0, 0, w, 120);
       text(g, 'SHAMZE MALL', w / 2, 60, 44, '#ffc400');
       text(g, 'מדריך החנויות', w / 2, 175, 36, '#111');
-      g.fillStyle = '#ffc400'; g.fillRect(30, 225, w - 60, 140); text(g, 'SHAMZE STORE', w / 2, 272, 40, '#111'); text(g, 'מוצרי חשמל · מימין', w / 2, 327, 28, '#111', 600);
-      g.fillStyle = '#1f4d3a'; g.fillRect(30, 385, w - 60, 140); text(g, 'ספרים ועוד', w / 2, 432, 44, '#fff'); text(g, 'ספרים · משמאל', w / 2, 487, 28, '#fff', 600);
-      g.fillStyle = '#ffd23f'; g.fillRect(30, 545, w - 60, 140);
+      g.fillStyle = '#a8442f'; g.fillRect(30, 215, w - 60, 112); text(g, 'אופנה ועוד', w / 2, 252, 40, '#fff'); text(g, 'בגדים ונעליים · משמאל, ראשונה', w / 2, 300, 24, '#fff', 600);
+      g.fillStyle = '#ffc400'; g.fillRect(30, 342, w - 60, 112); text(g, 'SHAMZE STORE', w / 2, 379, 36, '#111'); text(g, 'מוצרי חשמל · מימין', w / 2, 427, 24, '#111', 600);
+      g.fillStyle = '#1f4d3a'; g.fillRect(30, 469, w - 60, 112); text(g, 'ספרים ועוד', w / 2, 506, 40, '#fff'); text(g, 'ספרים · משמאל', w / 2, 554, 24, '#fff', 600);
+      g.fillStyle = '#ffd23f'; g.fillRect(30, 596, w - 60, 112);
       { const s = 'בלגן שמח', cols = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#e6194b', '#4363d8', '#3cb44b'];
-        g.font = `900 46px system-ui, -apple-system, Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.direction = 'ltr';
+        g.font = `900 40px system-ui, -apple-system, Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.direction = 'ltr';
         const ws = [...s].map(c => g.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0); let x = w / 2 + tot / 2;
-        [...s].forEach((c, i) => { x -= ws[i]; g.fillStyle = cols[i % cols.length]; g.fillText(c, x, 592); }); }
-      text(g, 'צעצועים ומשחקים · ממול', w / 2, 647, 28, '#111', 600);
+        [...s].forEach((c, i) => { x -= ws[i]; g.fillStyle = cols[i % cols.length]; g.fillText(c, x, 633); }); }
+      text(g, 'צעצועים ומשחקים · בקצה, ממול', w / 2, 681, 24, '#111', 600);
     }), toneMapped: false }));
     dir.position.set(0, 1.15, .071); tot.add(dir); solid(tot);
   }
@@ -125,7 +143,13 @@ export function createMall({ scene, renderer, here, base = '' }) {
     [-.85, .85].forEach(bx => box(.06, .46, .5, metal, bx, .23, 0, b));
     solid(b);
   });
-  [[-9.2, M.Z0 + 1.6], [9.2, M.Z0 + 1.6], [-9.2, M.Z1 - 1.6], [9.2, M.Z1 - 1.6]].forEach(([x, z]) => {
+  { // the wing: a bench under the poster, between two planters
+    const b = new THREE.Group(); b.position.set(22, 0, M.Z0 + 1.6); scene.add(b);
+    box(2, .08, .55, wood, 0, .46, 0, b); box(2, .4, .06, wood, 0, .72, -.27, b);
+    [-.85, .85].forEach(bx => box(.06, .46, .5, metal, bx, .23, 0, b));
+    solid(b);
+  }
+  [[-9.2, M.Z0 + 1.6], [9.2, M.Z0 + 1.6], [-9.2, M.Z1 - 1.6], [9.2, M.Z1 - 1.6], [18.6, M.Z0 + 1.6], [25.2, M.Z0 + 1.6]].forEach(([x, z]) => {
     const p = new THREE.Group(); p.position.set(x, 0, z); scene.add(p);
     box(1, .6, 1, pot, 0, .3, 0, p);
     for (let i = 0; i < 9; i++) mesh(new THREE.SphereGeometry(.22 + (i % 3) * .05, 12, 10), leaf, Math.cos(i * 2.4) * .25, .75 + (i % 4) * .14, Math.sin(i * 2.4) * .25, p);
@@ -135,8 +159,9 @@ export function createMall({ scene, renderer, here, base = '' }) {
   /* ---------- shop fronts with automatic sliding doors ---------- */
   const doors = [];
   // place: { x, z } is the middle of the doorway on the wall line, ry the turn about y; local +z always points into the
-  // lobby (ry 0: the lobby is on the +z side, as at SHAMZE; ry π: on the -z side; ry π/2: on the +x side). hw: half the width
-  function storefront(store, { x = 0, z, ry = 0, hw = M.LX }, st) {
+  // lobby (ry 0: the lobby is on the +z side, as at SHAMZE; ry π: on the -z side; ry π/2: on the +x side). hw: half the width.
+  // reach: how far across (|lx|) beyond the line is this shop; past it is someone else's floor (the bookstore's line runs on behind the clothing store)
+  function storefront(store, { x = 0, z, ry = 0, hw = M.LX, reach = Infinity }, st) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
     const d = M.T - .01, zc = .01 + d / 2, side = (hw - 3);
     box(side, M.LH, d, st.facade, -(3 + side / 2), M.LH / 2, zc, g);
@@ -166,7 +191,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
     mesh(new THREE.SphereGeometry(.014, 10, 8), led, .12, 3.03, M.T + .085, g);
     st.sign.position.set(0, st.signY || 3.72, M.T + .03); g.add(st.sign);
     if (st.extra) st.extra(g);
-    const door = { store, g, leaves, led, open: 0, lock: false, x, z, ry, cos: Math.cos(ry), sin: Math.sin(ry), armed: false };
+    const door = { store, g, leaves, led, open: 0, lock: false, x, z, ry, reach, cos: Math.cos(ry), sin: Math.sin(ry), armed: false };
     doors.push(door); return door;
   }
   // a point (x, z) in a door's own frame: lx across the doorway, lz how far out into the lobby (negative: inside the shop)
@@ -179,7 +204,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
     extra: g => { const t = sign('מוצרי חשמל · טלוויזיות · מטבח', 3.4, .32, '#ffc400', '#111111', null, .3); t.position.set(0, 3.22, M.T + .03); g.add(t); },
   });
   const booksSign = sign('ספרים ועוד', 3.8, .85, '#1f4d3a', '#ffffff', null, .45);
-  const dBooks = storefront('books', { z: M.Z1, ry: Math.PI }, {
+  const dBooks = storefront('books', { z: M.Z1, ry: Math.PI, reach: M.LX }, {
     facade: std(0xece6da, .7), band: std(0x1f4d3a, .5), strip: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
     sign: booksSign, signY: 3.68,
     extra: g => { const t = sign('ספרים · מתנות · משחקים', 3, .3, '#1f4d3a', '#ffffff', null, .3); t.position.set(0, 3.12, M.T + .03); g.add(t); },
@@ -274,19 +299,48 @@ export function createMall({ scene, renderer, here, base = '' }) {
   // the shop floor seen through the glass: the toy shop page builds it in full, the others a light stand-in of the same layout
   if (here !== 'toys') import('./toys-store.js').then(m => m.buildToysStore(scene, { base, proxy: true })).catch(e => console.error(e));
 
+  /* ---------- אופנה ועוד, the clothing store: its front on the wing's z = 18 side, the room behind it ---------- */
+  // (its racks, clothes, mannequins and fitting rooms are built by mall/clothes-store.js: in full on /clothes/, as a light stand-in elsewhere)
+  const CX0 = M.LX, CX1 = M.EX, CZ0 = M.Z1, CZ1 = M.Z1 + 16, CXC = (CX0 + CX1) / 2, CZC = (CZ0 + CZ1) / 2, CW = CX1 - CX0, CD = CZ1 - CZ0, CH = 4;
+  const dClothes = storefront('clothes', { x: CXC, z: M.Z1, ry: Math.PI, hw: CW / 2 }, {
+    facade: std(0xead9cc, .75), band: std(0xa8442f, .5), strip: new THREE.MeshBasicMaterial({ color: 0xa8442f, side: THREE.DoubleSide }),
+    sign: sign('אופנה ועוד', 3.8, .85, '#a8442f', '#fff6ee', null, .45), signY: 3.68,
+    extra: g => { const t = sign('נשים · גברים · ילדים · נעליים · תיקים', 3.2, .3, '#3b2a24', '#f3e6dc', null, .3); t.position.set(0, 3.12, M.T + .03); g.add(t); },
+  });
+  {
+    // light oak floor, warm white walls with a terracotta band, a white ceiling with long light panels
+    const fl = pbr('okoume_veneer', CW / 2.2, CD / 2.2, { roughness: .7, clearcoat: .3, clearcoatRoughness: .3, color: 0xf3e9de });
+    plane(CW, CD, fl, CXC, 0, CZC, 0, -Math.PI / 2);
+    plane(CW, CD, std(0xf7f4f0, .95), CXC, CH, CZC, 0, Math.PI / 2);
+    const wm = std(0xf4ede6, .92), bandM = std(0xa8442f, .6);
+    plane(CW, CH, wm, CXC, CH / 2, CZ1, Math.PI);                       // back wall
+    plane(CD, CH, wm, CX0, CH / 2, CZC, Math.PI / 2);                   // the bookstore side
+    plane(CD, CH, wm, CX1, CH / 2, CZC, -Math.PI / 2);                  // the entrance side
+    box(CW, .08, .02, bandM, CXC, 3.05, CZ1 - .012); box(.02, .08, CD, bandM, CX0 + .012, 3.05, CZC); box(.02, .08, CD, bandM, CX1 - .012, 3.05, CZC);
+    [-1, 1].forEach(s => plane((CW - 6) / 2, CH, wm, CXC + s * (3 + (CW - 6) / 4), CH / 2, CZ0));   // the inside of the front
+    plane(6, CH - 2.95, wm, CXC, (CH + 2.95) / 2, CZ0);
+    const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3e4, emissiveIntensity: 2 });
+    for (let x = CX0 + 3; x <= CX1 - 2; x += 5) for (let z = CZ0 + 3; z <= CZ1 - 2; z += 4) plane(2.2, .3, pm, x, CH - .01, z, 0, Math.PI / 2);
+    [[CXC - 4, CZC], [CXC + 4, CZC]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff1e2, 7, 14, 1.6); l.position.set(x, CH - .4, z); scene.add(l); });
+  }
+  // the shop floor seen through the glass: the clothing store page builds it in full, the others a light stand-in of the same layout
+  if (here !== 'clothes') import('./clothes-store.js').then(m => m.buildClothesStore(scene, { base, proxy: true })).catch(e => console.error(e));
+
   /* ---------- walking ---------- */
   // the doorway of a front: just inside the shop up to just out in the lobby, between the posts (in the door's own frame)
   const gap = (d, x, z, R) => { const { lx, lz } = local(d, x, z); return Math.abs(lx) <= M.DW - R && lz > -R - .05 && lz < M.T + R + .05; };
-  // the lobby, an open doorway, the first steps into SHAMZE (its own page has the rest of it), the bookstore's floor, the toy shop's floor
+  // the lobby, an open doorway, the first steps into SHAMZE (its own page has the rest of it), the bookstore's, toy shop's and clothing store's floors
   function walkable(x, z, R = .3) {
     let ok = false;
-    if (z >= M.Z0 + M.T + R && z <= M.Z1 - M.T - R && x >= -M.LX + M.T + R && x <= M.LX - R) ok = true;
+    if (z >= M.Z0 + M.T + R && z <= M.Z1 - M.T - R && x >= -M.LX + M.T + R && x <= M.EX - R) ok = true;
     else if (gap(dShamze, x, z, R)) ok = dShamze.open > .85;
     else if (gap(dBooks, x, z, R)) ok = dBooks.open > .85;
     else if (gap(dToys, x, z, R)) ok = dToys.open > .85;
+    else if (gap(dClothes, x, z, R)) ok = dClothes.open > .85;
     else if (here !== 'electronics' && z < M.Z0 && z >= M.Z0 - 3.4 && Math.abs(x) <= 3.2) ok = true;
     else if (z >= B0 + R && z <= B1 - R && Math.abs(x) <= 12 - R) ok = true;
     else if (x >= TX0 + R && x <= TX1 - R && z >= TZ0 + R && z <= TZ1 - R) ok = true;
+    else if (x >= CX0 + R && x <= CX1 - R && z >= CZ0 + R && z <= CZ1 - R) ok = true;
     if (!ok) return false;
     for (const b of colliders) if (x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R) return false;
     return true;
@@ -320,7 +374,9 @@ export function createMall({ scene, renderer, here, base = '' }) {
   // doors this page answers for: on the lobby page every shop's, on a shop page only its own
   const owned = doors.filter(d => here === 'lobby' || here === d.store);
   const homeOf = d => here === 'lobby' ? 'lobby' : d.store;
-  const sideOf = (d, p) => local(d, p.x, p.z).lz > 0 ? 'lobby' : d.store;
+  // beyond the door's line and within its front's width is the shop; anywhere else counts as the lobby side
+  // (the clothing store sits beyond the bookstore's line too, but east of its front)
+  const sideOf = (d, p) => { const { lx, lz } = local(d, p.x, p.z); return lz > 0 || Math.abs(lx) > d.reach ? 'lobby' : d.store; };
   const inZone = (d, p) => { const { lx, lz } = local(d, p.x, p.z); return Math.abs(lx) < 2.4 && lz > -2.6 && lz < 2.8; };
   const urlOf = name => new URL(`../${name}/`, location.href).href;
   setTimeout(() => new Set(owned.map(d => here === 'lobby' ? d.store : 'lobby')).forEach(n => {
@@ -334,7 +390,7 @@ export function createMall({ scene, renderer, here, base = '' }) {
     if (s && s.to === here && Date.now() - s.t < 15000) arrival = s;
   } catch (e) { }
   const shotEl = document.getElementById('mallShot');
-  const mall = { doors, colliders, walkable, toast, frozen: false, arrival, shamzeDoor: dShamze, booksDoor: dBooks, toysDoor: dToys, urlOf };
+  const mall = { doors, colliders, walkable, toast, frozen: false, arrival, shamzeDoor: dShamze, booksDoor: dBooks, toysDoor: dToys, clothesDoor: dClothes, urlOf };
   let frames = 0, waitT = 0, fadeT = -1, carried = null, carryT = 0, keysRef = null, goTo = null, leaving = false;
 
   // put the camera where the last page left it; returns the saved state (or null on a normal visit)
