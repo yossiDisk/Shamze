@@ -921,7 +921,7 @@
           if (retryButton) {
             retryButton.addEventListener('click', (e) => {
               e.preventDefault();
-              const retryUrl = `https://yossidisk.github.io/Shamze/cupons.html?source=side&search=true&query=${encodeURIComponent(currentSearchQuery || '')}`;
+              const retryUrl = `https://yossidisk.github.io/Shamze/?source=side&search=true&query=${encodeURIComponent(currentSearchQuery || '')}`;
               window.open(retryUrl, '_blank');
             });
           }
@@ -973,7 +973,7 @@
         if (retryButton) {
           retryButton.addEventListener('click', (e) => {
             e.preventDefault();
-            const retryUrl = `https://yossidisk.github.io/Shamze/cupons.html?source=side&search=true&query=${encodeURIComponent(currentSearchQuery)}`;
+            const retryUrl = `https://yossidisk.github.io/Shamze/?source=side&search=true&query=${encodeURIComponent(currentSearchQuery)}`;
             window.open(retryUrl, '_blank');
           });
         }
@@ -1115,7 +1115,7 @@
 
     // ===== מעבר למסך ההצעות =====
     // ===== דמי משלוח (shippingContract: 1) =====
-    // עותק זהה ב-cupons.html, sidesite.html ו-redirectPages/urlNotFound.html — לשנות בשלושתם יחד.
+    // עותק זהה ב-index.html, sidesite.html ו-redirectPages/urlNotFound.html — לשנות בשלושתם יחד.
     // הנרמול נעשה בשרת; כאן רק מציגים וממיינים.
     function shipStatus(o) {
       const s = o && o.shipping && o.shipping.status;

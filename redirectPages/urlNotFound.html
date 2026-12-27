@@ -579,7 +579,7 @@
         }
 
         // ===== דמי משלוח (shippingContract: 1) =====
-        // עותק זהה ב-cupons.html, sidesite.html ו-redirectPages/urlNotFound.html — לשנות בשלושתם יחד.
+        // עותק זהה ב-index.html, sidesite.html ו-redirectPages/urlNotFound.html — לשנות בשלושתם יחד.
         // הנרמול נעשה בשרת; כאן רק מציגים וממיינים.
         function shipStatus(o) {
           const s = o && o.shipping && o.shipping.status;
@@ -860,7 +860,7 @@
         function searchInGoogle() {
             const searchInput = document.getElementById('searchInput').value;
             if (searchInput) {
-                const searchUrl = `https://yossidisk.github.io/Shamze/cupons.html?query=${encodeURIComponent(searchInput)}&search=true`;
+                const searchUrl = `https://yossidisk.github.io/Shamze/?query=${encodeURIComponent(searchInput)}&search=true`;
 
                 // שליחת event על חיפוש
                 gtag('event', 'search', {

@@ -1847,7 +1847,7 @@ function productQuery(o) {
 function openProduct(o) {
   const q = productQuery(o);
   if (!q) return false;
-  window.open('https://shamze.com/cupons.html?query=' + encodeURIComponent(q), '_blank', 'noopener');
+  window.open('https://shamze.com/?query=' + encodeURIComponent(q), '_blank', 'noopener');
   return true;
 }
 function updatePick() {
