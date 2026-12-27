@@ -1526,13 +1526,14 @@
       .comparison-result { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
       .sites-grid { grid-template-columns: 1fr; }
       .hotels-grid { grid-template-columns: 1fr; }
-      .hotel-filters { gap: 0; padding: 12px; }
-      .hotel-sort-group .sort-select { flex: 1; min-width: 0; }
+      .hotel-filters { flex-wrap: nowrap; gap: 0; padding: 12px; }
+      .hotel-sort-group, .hotel-name-group { min-width: 0; }
+      .hotel-sort-group .sort-select { flex: 1; min-width: 0; width: 0; }
       .hotel-filters .sort-select, .hotel-filter-btn { min-height: 44px; font-size: 16px; }
       .hotel-filters-toggle { display: block; }
-      .hotel-filter-fields { display: none; flex-direction: column; align-items: stretch; margin-top: 12px; }
+      .hotel-filter-fields { display: none; flex-flow: column nowrap; align-items: stretch; margin-top: 12px; }
       .hotel-filter-fields.is-open { display: flex; }
-      .hotel-name-group .sort-select { flex: 1; min-width: 0; width: auto; }
+      .hotel-name-group .sort-select { flex: 1; min-width: 0; width: 0; }
     }
 
     /* פוטר: רשימת קישורים - 2x2 במובייל, שורה אחת עם מפרידים מ-640px */
@@ -3856,7 +3857,8 @@
         const short = iso => { const [, m, d] = iso.split('-'); return `${+d}.${+m}`; };
         const count = shown < total ? `${shown} מתוך ${total} מלונות` : (total === 1 ? 'מלון אחד' : `${total} מלונות`);
         const guests = Number(meta.guests) === 1 ? 'אורח אחד' : `${meta.guests} אורחים`;
-        return `${count} · ${meta.cityLabel} · ${short(meta.checkIn)} – ${short(meta.checkOut)} · ${guests}`;
+        // \u2068/\u2069 מבודדים שם באנגלית, כדי שלא יהפוך את סדר השורה
+        return `${count} · \u2068${meta.cityLabel}\u2069 · ${short(meta.checkIn)} – ${short(meta.checkOut)} · ${guests}`;
       }
 
       document.getElementById('hotelNameFilter').addEventListener('input', applyHotelFilters);
@@ -3869,7 +3871,7 @@
         e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
 
-      function formatIls(n) {
+      function formatHotelPrice(n) {
         return `₪${Math.round(n).toLocaleString('he-IL')}`;
       }
 
@@ -3879,7 +3881,7 @@
         if (!(hotel.discountPercentage > 0 && hotel.crossedOutRate > hotel.dailyRate)) return '';
         const actual = 100 * (1 - hotel.dailyRate / hotel.crossedOutRate);
         const matches = Math.abs(actual - hotel.discountPercentage) <= 2;
-        return `<span class="hotel-crossed">${formatIls(hotel.crossedOutRate)}</span>` +
+        return `<span class="hotel-crossed">${formatHotelPrice(hotel.crossedOutRate)}</span>` +
           (matches ? ` <span class="hotel-discount-badge" dir="ltr">-${Math.round(hotel.discountPercentage)}%</span>` : '');
       }
 
@@ -3939,8 +3941,8 @@
                 ${hotel.freeWifi ? '<span class="breakfast-badge yes">📶 WiFi חינם</span>' : ''}
               </div>
               <div class="hotel-price-row">
-                <div class="hotel-total">${formatIls(hotel.totalPrice)} <small>${nightsText}</small></div>
-                <div class="hotel-nightly">${hotel.nights === 1 ? '' : `${formatIls(hotel.dailyRate)} ללילה `}${hotelDiscountHtml(hotel)}</div>
+                <div class="hotel-total">${formatHotelPrice(hotel.totalPrice)} <small>${nightsText}</small></div>
+                <div class="hotel-nightly">${hotel.nights === 1 ? '' : `${formatHotelPrice(hotel.dailyRate)} ללילה `}${hotelDiscountHtml(hotel)}</div>
               </div>
               <div class="hotel-actions">
                 <a class="site-go-btn hotel-go-btn" href="${escapeHtml(hotel.landingURL)}" target="_blank" rel="noopener">להזמנה ›</a>
@@ -3962,7 +3964,7 @@
               type: 'hotel',
               title: hotel.hotelName,
               subtitle: `${meta.cityHeb || ''} · ${hotel.nights} לילות${hotel.includeBreakfast ? ' · כולל ארוחת בוקר' : ''}`,
-              price: formatIls(hotel.totalPrice),
+              price: formatHotelPrice(hotel.totalPrice),
               url: hotel.landingURL
             });
             refreshVisibleFavButtons();
