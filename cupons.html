@@ -1198,6 +1198,15 @@
 
     .hotel-card:hover { transform: translateY(-3px); box-shadow: var(--card-shadow-hover); }
 
+    /* כל הכרטיס לחיץ: הקישור נמתח עליו, והמועדפים מעליו. בלי transform על הקישור - הוא היה מכווץ את האזור */
+    .hotel-card { position: relative; }
+    .hotel-go-btn { flex: 1; text-decoration: none; }
+    .hotel-go-btn:hover { transform: none; }
+    .hotel-go-btn::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--card-radius); }
+    .hotel-go-btn:focus-visible { outline: none; }
+    .hotel-go-btn:focus-visible::after { outline: 3px solid #2563eb; outline-offset: -3px; }
+    .hotel-card .fav-btn { position: relative; z-index: 2; }
+
     .hotel-img-wrap { position: relative; height: 165px; overflow: hidden; background: #e2e8f0; }
     .hotel-img-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
     .hotel-card:hover .hotel-img-wrap img { transform: scale(1.06); }
@@ -1375,8 +1384,13 @@
       box-sizing: border-box;
     }
 
-    html[dir="rtl"] .flatpickr-months { flex-direction: row-reverse !important; }
-    html[dir="rtl"] .flatpickr-prev-month, html[dir="rtl"] .flatpickr-next-month { transform: none !important; }
+    /* החודש המוקדם מימין; "הקודם" בקצה הימני ו"הבא" בקצה השמאלי, עם חץ שפונה החוצה */
+    html[dir="rtl"] .flatpickr-months { flex-direction: row; }
+    html[dir="rtl"] .flatpickr-months .flatpickr-prev-month.flatpickr-prev-month { left: auto; right: 0; transform: scaleX(-1); }
+    html[dir="rtl"] .flatpickr-months .flatpickr-next-month.flatpickr-next-month { right: auto; left: 0; transform: scaleX(-1); }
+    /* Tailwind מגדיר .hidden { display: none } ומעלים את תאי הריפוד, כך שהימים זזים מהיום הנכון בשבוע */
+    .flatpickr-calendar .flatpickr-day.hidden { display: block; visibility: hidden; }
+    html[dir="rtl"] .flatpickr-days .dayContainer + .dayContainer { box-shadow: 1px 0 0 #e6e6e6; }
     .flatpickr-current-month { direction: rtl; text-align: right; }
     html[dir="rtl"] .flatpickr-weekdays { direction: rtl; text-align: right; }
     html[dir="rtl"] .flatpickr-day.startRange { border-radius: 0 50% 50% 0 !important; }
@@ -2167,15 +2181,25 @@
       }
 
       // לוח שנה מלונות
+      const showHotelRange = (instance, checkIn, checkOut) => {
+        instance.input.value = `${checkIn.toLocaleDateString('sv-SE')} עד ${checkOut.toLocaleDateString('sv-SE')}`;
+      };
+      let hotelRange = null; // הטווח האחרון שנבחר במלואו
+
       flatpickr("#hotelDateRange", {
         ...commonOptions,
         onClose(selectedDates, dateStr, instance) {
-          if (selectedDates.length === 2) {
-            const [checkIn, checkOut] = selectedDates;
-            document.getElementById('hotelCheckIn').value = checkIn.toLocaleDateString('sv-SE');
-            document.getElementById('hotelCheckOut').value = checkOut.toLocaleDateString('sv-SE');
-            instance.input.value = `${checkIn.toLocaleDateString('sv-SE')} עד ${checkOut.toLocaleDateString('sv-SE')}`;
+          const isFullRange = selectedDates.length === 2 && selectedDates[0].getTime() !== selectedDates[1].getTime();
+          if (isFullRange) {
+            hotelRange = [...selectedDates];
+            document.getElementById('hotelCheckIn').value = hotelRange[0].toLocaleDateString('sv-SE');
+            document.getElementById('hotelCheckOut').value = hotelRange[1].toLocaleDateString('sv-SE');
+          } else if (selectedDates.length > 0) {
+            // בחירה חלקית: מחזירים את הטווח הקודם, כדי שמה שמוצג יהיה תמיד מה שמחפשים
+            if (hotelRange) instance.setDate(hotelRange, false);
+            else instance.clear(false);
           }
+          if (hotelRange) showHotelRange(instance, ...hotelRange);
         }
       });
     })();
@@ -2708,6 +2732,88 @@
         }).slice(0, 10);
       }
 
+      // ערי נופש בישראל שאין בהן שדה תעופה, ולכן חסרות ברשימת הערים (כולן נבדקו מול ה-API)
+      const EXTRA_HOTEL_CITIES = [
+        ['ירושלים', 'Jerusalem'], ['טבריה', 'Tiberias'], ['ים המלח', 'Dead Sea'], ['נתניה', 'Netanya'],
+        ['הרצליה', 'Herzliya'], ['נהריה', 'Nahariya'], ['עכו', 'Acre'], ['צפת', 'Safed'],
+        ['מצפה רמון', 'Mitzpe Ramon'], ['אשקלון', 'Ashkelon'], ['אשדוד', 'Ashdod'], ['באר שבע', 'Beer Sheva'],
+        ['קיסריה', 'Caesarea'], ['זכרון יעקב', 'Zichron Yaakov'], ['בת ים', 'Bat Yam'], ['ראש פינה', 'Rosh Pina']
+      ];
+
+      let hotelCitiesCache = null;
+
+      // רשימת הערים נבנית משדות תעופה; למלונות מאחדים אותה לפי עיר + מדינה
+      function getHotelCities() {
+        if (hotelCitiesCache) return hotelCitiesCache;
+        const byKey = new Map();
+        const add = (nameHeb, nameEng, countryHeb, countryEng, terms) => {
+          const key = `${nameHeb}|${countryHeb}`;
+          if (!byKey.has(key)) byKey.set(key, { nameHeb, nameEng, countryHeb, countryEng, terms: new Set(), nameTerms: new Set() });
+          const entry = byKey.get(key);
+          [nameHeb, nameEng].map(normalize).filter(Boolean).forEach(t => entry.nameTerms.add(t));
+          terms.filter(Boolean).forEach(t => entry.terms.add(normalize(t)));
+        };
+        citiesData.forEach(c => {
+          const nameHeb = c.city_name_heb || c.city_name_eng;
+          if (!nameHeb) return;
+          const synonyms = Array.isArray(c.city_synonyms) ? c.city_synonyms : [];
+          add(nameHeb, c.city_name_eng || '', c.country_name_heb || '', c.country_name_eng || '',
+            [c.country_name_heb, c.country_name_eng, c.airport_iata, ...synonyms]);
+        });
+        EXTRA_HOTEL_CITIES.forEach(([heb, eng]) => add(heb, eng, 'ישראל', 'Israel', ['ישראל', 'Israel']));
+
+        const cities = [...byKey.values()];
+        const countByName = {};
+        cities.forEach(c => { countByName[c.nameHeb] = (countByName[c.nameHeb] || 0) + 1; });
+        cities.forEach(c => { c.ambiguous = countByName[c.nameHeb] > 1; });
+        if (citiesData.length > 0) hotelCitiesCache = cities;
+        return cities;
+      }
+
+      function searchHotelCities(query) {
+        const q = normalize(query || '');
+        if (q.length < 2) return [];
+        const rank = (c) => {
+          const names = [...c.nameTerms];
+          if (names.includes(q)) return 0;
+          if (names.some(n => n.startsWith(q))) return 1;
+          if (names.some(n => n.includes(q))) return 2;
+          return [...c.terms].some(t => t.includes(q)) ? 3 : -1;
+        };
+        return getHotelCities()
+          .map(city => ({ city, rank: rank(city) }))
+          .filter(x => x.rank >= 0)
+          .sort((a, b) => a.rank - b.rank)
+          .slice(0, 10)
+          .map(x => x.city);
+      }
+
+      function hotelCityLabel(city) {
+        return city.countryHeb ? `${city.nameHeb}, ${city.countryHeb}` : city.nameHeb;
+      }
+
+      function showHotelCitySuggestions(cities) {
+        const list = document.getElementById('hotelCitySuggestions');
+        list.innerHTML = cities.map(c => `
+          <div class="suggestion-item">
+            <strong>${escapeHtml(c.nameHeb)}</strong>${c.countryHeb ? `, ${escapeHtml(c.countryHeb)}` : ''}
+          </div>
+        `).join('');
+        list.classList.toggle('show', cities.length > 0);
+        list.querySelectorAll('.suggestion-item').forEach((item, i) => {
+          item.addEventListener('click', () => {
+            selectedHotelCity = cities[i];
+            document.getElementById('hotelCityInput').value = hotelCityLabel(cities[i]);
+            list.classList.remove('show');
+          });
+        });
+      }
+
+      function updateSuggestions(inputId, query) {
+        if (inputId === 'hotelCity') showHotelCitySuggestions(searchHotelCities(query));
+        else showSuggestions(inputId, searchCities(query));
+      }
+
       function showSuggestions(inputId, suggestions) {
         const suggestionsDiv = document.getElementById(`${inputId}Suggestions`);
         if (!suggestionsDiv) return;
@@ -2732,18 +2838,12 @@
             const cityNameHeb = item.dataset.cityNameHeb;
             const cityNameEng = item.dataset.cityNameEng;
 
-            if (inputId === 'hotelCity') {
-              const input = document.getElementById('hotelCityInput');
-              input.value = cityNameHeb;
-              selectedHotelCity = { nameHeb: cityNameHeb, nameEng: cityNameEng, code: iata };
+            const input = document.getElementById(`${inputId}Input`);
+            input.value = `${cityNameHeb} (${iata})`;
+            if (inputId === 'origin') {
+              selectedOrigin = { code: iata, nameHeb: cityNameHeb, nameEng: cityNameEng };
             } else {
-              const input = document.getElementById(`${inputId}Input`);
-              input.value = `${cityNameHeb} (${iata})`;
-              if (inputId === 'origin') {
-                selectedOrigin = { code: iata, nameHeb: cityNameHeb, nameEng: cityNameEng };
-              } else {
-                selectedDestination = { code: iata, nameHeb: cityNameHeb, nameEng: cityNameEng };
-              }
+              selectedDestination = { code: iata, nameHeb: cityNameHeb, nameEng: cityNameEng };
             }
             suggestionsDiv.classList.remove('show');
           });
@@ -2759,8 +2859,7 @@
         input.addEventListener('input', (e) => {
           const query = e.target.value;
           if (id === 'hotelCity') selectedHotelCity = null;
-          const suggestions = searchCities(query);
-          showSuggestions(id, suggestions);
+          updateSuggestions(id, query);
         });
 
         input.addEventListener('blur', () => {
@@ -2770,8 +2869,7 @@
         input.addEventListener('focus', () => {
           if (citiesData.length === 0) loadCitiesData();
           if (input.value) {
-            const suggestions = searchCities(input.value);
-            showSuggestions(id, suggestions);
+            updateSuggestions(id, input.value);
           }
         });
       });
@@ -3457,11 +3555,18 @@
           return;
         }
 
-        const cityHeb = selectedHotelCity ? selectedHotelCity.nameHeb : cityInputVal;
-        const cityEng = selectedHotelCity ? selectedHotelCity.nameEng : '';
+        const city = selectedHotelCity;
+        const cityHeb = city ? city.nameHeb : cityInputVal;
+
+        // שם שקיים בכמה מדינות נשלח תמיד עם המדינה, אחרת ה-API מחזיר את העיר המוכרת יותר
+        let cityQueries;
+        if (!city) cityQueries = [cityInputVal];
+        else if (city.ambiguous) cityQueries = [[city.nameEng, city.countryEng].filter(Boolean).join(', '), hotelCityLabel(city)];
+        else cityQueries = [city.nameHeb, city.nameEng];
+        cityQueries = [...new Set(cityQueries.filter(Boolean))];
 
         lastHotelSearchMeta = { cityHeb: cityHeb, checkIn: checkIn, checkOut: checkOut, guests: guests };
-        fetchHotels(cityHeb, cityEng, checkIn, checkOut, guests);
+        fetchHotels(cityHeb, cityQueries, checkIn, checkOut, guests);
       });
 
       function buildHotelsUrl(cityName, checkIn, checkOut, guests) {
@@ -3473,7 +3578,7 @@
           `&numberOfAdult=${guests}&maxResult=30&site=shamze_site`;
       }
 
-      async function fetchHotels(cityHeb, cityEng, checkIn, checkOut, guests) {
+      async function fetchHotels(cityHeb, nameVariants, checkIn, checkOut, guests) {
         const loading = document.getElementById('hotelLoadingContainer');
         const resultsEl = document.getElementById('hotelResultsContainer');
         const filtersEl = document.getElementById('hotelFiltersContainer');
@@ -3488,8 +3593,6 @@
         // עם השהיה ביניהם, כי האוטוקומפליט של אגודה מחזיר לפעמים תשובה
         // ריקה באופן זמני (rate-limit) והניסיון הבא מצליח.
         const loadingText = loading.querySelector('p');
-        const nameVariants = [cityHeb];
-        if (cityEng && cityEng !== cityHeb) nameVariants.push(cityEng);
 
         let hotels = null;
 
@@ -3639,19 +3742,16 @@
                 ${hotel.freeWifi ? '<span class="breakfast-badge yes">📶 WiFi חינם</span>' : ''}
               </div>
               <div style="display:flex; gap:8px; margin-top:4px;">
-                <button class="site-go-btn hotel-go-btn" style="flex:1;">להזמנה ›</button>
-                <button class="fav-btn ${faved ? 'faved' : ''}" data-fav-id="${favId}" title="שמירה למועדפים">${faved ? '❤️' : '🤍'}</button>
+                <a class="site-go-btn hotel-go-btn" href="${escapeHtml(hotel.landingURL)}" target="_blank" rel="noopener">להזמנה ›</a>
+                <button type="button" class="fav-btn ${faved ? 'faved' : ''}" data-fav-id="${escapeHtml(favId)}" title="שמירה למועדפים">${faved ? '❤️' : '🤍'}</button>
               </div>
             </div>
           `;
 
-          const openHotel = () => {
-            window.open(hotel.landingURL, '_blank');
+          // הקישור נמתח על כל הכרטיס (CSS), כך שכל לחיצה עליו עוברת כאן
+          card.querySelector('.hotel-go-btn').addEventListener('click', () => {
             safeGtag('hotel_click', { hotel: hotel.hotelName, total_price: hotel.totalPrice, city: meta.cityHeb || '' });
-          };
-
-          card.querySelector('.hotel-go-btn').addEventListener('click', (e) => { e.stopPropagation(); openHotel(); });
-          card.querySelector('.hotel-img-wrap').addEventListener('click', openHotel);
+          });
 
           card.querySelector('.fav-btn').addEventListener('click', (e) => {
             e.stopPropagation();
