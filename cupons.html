@@ -1218,24 +1218,15 @@
     .hotel-img-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
     .hotel-card:hover .hotel-img-wrap img { transform: scale(1.06); }
 
-    .hotel-name-overlay {
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      left: 0;
-      background: linear-gradient(0deg, rgba(0, 0, 0, 0.72), transparent);
-      color: #fff;
-      padding: 22px 12px 10px;
-      font-size: 15px;
-      font-weight: 800;
-      text-align: right;
-    }
+    .hotel-name { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.35; color: #1e293b; }
 
-    .hotel-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .hotel-body { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
 
-    .hotel-price-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-    .hotel-nightly { font-size: 14px; color: #475569; font-weight: 600; }
-    .hotel-total { font-size: 18px; font-weight: 800; color: var(--primary-green); }
+    .hotel-price-row { margin-top: auto; }
+    .hotel-total { font-size: 22px; font-weight: 800; color: var(--primary-green); line-height: 1.2; }
+    .hotel-total small { font-size: 13px; font-weight: 600; color: #475569; }
+    .hotel-nightly { font-size: 13px; color: #475569; font-weight: 600; margin-top: 2px; }
+    .hotel-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 
     .breakfast-badge {
       align-self: flex-start;
@@ -1263,14 +1254,7 @@
 
     .hotel-review-count { font-size: 12px; color: #475569; }
 
-    .hotel-stars {
-      display: block;
-      color: #facc15;
-      font-size: 13px;
-      letter-spacing: 1px;
-      margin-top: 2px;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-    }
+    .hotel-stars { color: #b45309; font-size: 13px; letter-spacing: 1px; }
 
     .hotel-crossed {
       color: #94a3b8;
@@ -1287,6 +1271,24 @@
       font-size: 11px;
       font-weight: 800;
     }
+
+    /* סיכום חיפוש + סרגל סינון */
+    .hotel-summary { margin-top: 24px; font-size: 15px; font-weight: 700; color: #334155; text-align: right; scroll-margin-top: 76px; }
+    .hotel-filters { max-width: none; margin-top: 12px; justify-content: flex-start; }
+    .hotel-filters label { white-space: nowrap; }
+    .hotel-filter-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+    .hotel-name-group .sort-select { width: 180px; cursor: text; }
+    .hotel-filter-btn {
+      background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 8px 12px; font: 700 14px 'Heebo', sans-serif; cursor: pointer; white-space: nowrap;
+    }
+    .hotel-filter-btn:hover { background: #e2e8f0; }
+    .hotel-filters-toggle { display: none; }
+    .hotel-message { grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: #475569; font-size: 14px; }
+    .hotel-message h3 { font-size: 18px; font-weight: 700; color: #334155; margin: 0 0 8px; }
+    .hotel-message .hotel-filter-btn { margin-top: 14px; }
+    .hotel-card.is-skeleton { cursor: default; pointer-events: none; }
+    #searchHotelsBtn:disabled { opacity: 0.65; cursor: progress; }
 
     .hotel-cheapest-ribbon {
       position: absolute;
@@ -1516,6 +1518,13 @@
       .comparison-result { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
       .sites-grid { grid-template-columns: 1fr; }
       .hotels-grid { grid-template-columns: 1fr; }
+      .hotel-filters { gap: 0; padding: 12px; }
+      .hotel-sort-group .sort-select { flex: 1; min-width: 0; }
+      .hotel-filters .sort-select, .hotel-filter-btn { min-height: 44px; font-size: 16px; }
+      .hotel-filters-toggle { display: block; }
+      .hotel-filter-fields { display: none; flex-direction: column; align-items: stretch; margin-top: 12px; }
+      .hotel-filter-fields.is-open { display: flex; }
+      .hotel-name-group .sort-select { flex: 1; min-width: 0; width: auto; }
     }
 
     /* פוטר: רשימת קישורים - 2x2 במובייל, שורה אחת עם מפרידים מ-640px */
@@ -1799,26 +1808,10 @@
           </button>
         </div>
 
-        <div id="hotelLoadingContainer" class="loading-flights" style="display: none;">
-          <div class="spinner"></div>
-          <p>מחפש מלונות...</p>
-        </div>
+        <div id="hotelSummary" class="hotel-summary" role="status" aria-live="polite" style="display: none;"></div>
 
-        <div id="hotelFiltersContainer" class="filters-sort-container" style="display: none;">
-          <div class="filter-group">
-            <label for="hotelNameFilter">חיפוש לפי שם:</label>
-            <input type="text" id="hotelNameFilter" class="flight-input" style="min-width: 180px; width: 180px;"
-              placeholder="שם מלון">
-          </div>
-          <div class="filter-group">
-            <input type="checkbox" id="breakfastOnly" class="filter-checkbox">
-            <label for="breakfastOnly">כולל ארוחת בוקר בלבד</label>
-          </div>
-          <div class="filter-group" id="highScoreFilterGroup">
-            <input type="checkbox" id="highScoreOnly" class="filter-checkbox">
-            <label for="highScoreOnly">ציון 8 ומעלה בלבד</label>
-          </div>
-          <div class="filter-group">
+        <div id="hotelFiltersContainer" class="filters-sort-container hotel-filters" style="display: none;">
+          <div class="filter-group hotel-sort-group">
             <label for="sortHotels">מיון לפי:</label>
             <select id="sortHotels" class="sort-select">
               <option value="recommended">מומלץ</option>
@@ -1827,6 +1820,23 @@
               <option value="score-desc">ציון ביקורות - מהגבוה לנמוך</option>
               <option value="stars-desc">כוכבים - מהגבוה לנמוך</option>
             </select>
+            <button type="button" id="hotelFiltersToggle" class="hotel-filter-btn hotel-filters-toggle"
+              aria-expanded="false" aria-controls="hotelFilterFields">סינון</button>
+          </div>
+          <div id="hotelFilterFields" class="hotel-filter-fields">
+            <div class="filter-group hotel-name-group">
+              <label for="hotelNameFilter">שם מלון:</label>
+              <input type="text" id="hotelNameFilter" class="sort-select" placeholder="לדוגמה: הילטון">
+            </div>
+            <div class="filter-group">
+              <input type="checkbox" id="breakfastOnly" class="filter-checkbox">
+              <label for="breakfastOnly">כולל ארוחת בוקר</label>
+            </div>
+            <div class="filter-group" id="highScoreFilterGroup">
+              <input type="checkbox" id="highScoreOnly" class="filter-checkbox">
+              <label for="highScoreOnly">ציון 8 ומעלה</label>
+            </div>
+            <button type="button" id="hotelFiltersClear" class="hotel-filter-btn" style="display: none;">נקה סינון</button>
           </div>
         </div>
 
@@ -3613,7 +3623,7 @@
         else cityQueries = [city.nameHeb, city.nameEng];
         cityQueries = [...new Set(cityQueries.filter(Boolean))];
 
-        lastHotelSearchMeta = { cityHeb: cityHeb, checkIn: checkIn, checkOut: checkOut, guests: guests };
+        lastHotelSearchMeta = { cityHeb: cityHeb, cityLabel: city ? hotelCityLabel(city) : cityInputVal, checkIn: checkIn, checkOut: checkOut, guests: guests };
         fetchHotels(cityHeb, cityQueries, checkIn, checkOut, guests);
       });
 
@@ -3626,51 +3636,99 @@
           `&numberOfAdult=${guests}&maxResult=30&site=shamze_site`;
       }
 
+      const HOTEL_SEARCH_DEADLINE_MS = 45000; // תקרה לכל הניסיונות יחד; תשובה רגילה לוקחת 7-18 שניות
+      let hotelSearchController = null;
+
+      function setHotelSearchBusy(busy) {
+        const btn = document.getElementById('searchHotelsBtn');
+        btn.disabled = busy;
+        btn.textContent = busy ? 'מחפש מלונות...' : '🔍 חפש מלונות';
+        document.getElementById('hotelResultsContainer').setAttribute('aria-busy', busy ? 'true' : 'false');
+      }
+
+      function setHotelSummary(text) {
+        const el = document.getElementById('hotelSummary');
+        el.textContent = text;
+        el.style.display = text ? 'block' : 'none';
+      }
+
+      // גוללים רק אם התוצאות מתחילות מתחת לחצי המסך (בעיקר במובייל)
+      function scrollToHotelResults() {
+        const el = document.getElementById('hotelSummary');
+        if (el.getBoundingClientRect().top < window.innerHeight / 2) return;
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      }
+
+      function hotelSkeletons(count) {
+        return Array.from({ length: count }, () => `
+          <div class="hotel-card is-skeleton" aria-hidden="true">
+            <span class="sk" style="height:165px;border-radius:0"></span>
+            <div class="hotel-body">
+              <span class="sk" style="height:18px;width:80%"></span>
+              <span class="sk" style="height:14px;width:45%"></span>
+              <span class="sk" style="height:26px;width:60%"></span>
+              <span class="sk" style="height:40px"></span>
+            </div>
+          </div>`).join('');
+      }
+
       async function fetchHotels(cityHeb, nameVariants, checkIn, checkOut, guests) {
-        const loading = document.getElementById('hotelLoadingContainer');
         const resultsEl = document.getElementById('hotelResultsContainer');
         const filtersEl = document.getElementById('hotelFiltersContainer');
 
-        resultsEl.innerHTML = '';
+        if (hotelSearchController) hotelSearchController.abort();
+        const controller = new AbortController();
+        hotelSearchController = controller;
+        let timedOut = false;
+        const deadline = setTimeout(() => { timedOut = true; controller.abort(); }, HOTEL_SEARCH_DEADLINE_MS);
+
+        hotelResults = [];
+        resetHotelFilters();
         filtersEl.style.display = 'none';
-        loading.style.display = 'block';
+        resultsEl.innerHTML = hotelSkeletons(8);
+        setHotelSummary('מחפש מלונות... זה לוקח בדרך כלל עד 20 שניות');
+        setHotelSearchBusy(true);
+        scrollToHotelResults();
 
         safeGtag('hotel_search', { city: cityHeb, check_in: checkIn, check_out: checkOut, guests: guests });
 
-        // מנסים קודם בעברית ואז באנגלית; כל וריאציה מקבלת עד 3 ניסיונות
-        // עם השהיה ביניהם, כי האוטוקומפליט של אגודה מחזיר לפעמים תשובה
-        // ריקה באופן זמני (rate-limit) והניסיון הבא מצליח.
-        const loadingText = loading.querySelector('p');
-
+        // עד 3 ניסיונות לכל וריאציית שם, כי האוטוקומפליט של אגודה
+        // מחזיר לפעמים תשובה ריקה או 404 באופן זמני והניסיון הבא מצליח.
+        const attempts = nameVariants.flatMap(name => [0, 1, 2].map(n => ({ name, n })));
         let hotels = null;
 
-        outer:
-        for (const name of nameVariants) {
-          for (let attempt = 0; attempt < 3; attempt++) {
-            if (attempt > 0 && loadingText) {
-              loadingText.textContent = 'עדיין מחפש... בודק שוב מול ספקי המלונות';
-            }
-            try {
-              hotels = await tryFetchHotels(buildHotelsUrl(name, checkIn, checkOut, guests));
-              if (hotels && hotels.length > 0) break outer;
-            } catch (e) {
-              hotels = null;
-            }
-            await new Promise(r => setTimeout(r, 1300 * (attempt + 1)));
+        for (let i = 0; i < attempts.length && !controller.signal.aborted; i++) {
+          const { name, n } = attempts[i];
+          try {
+            hotels = await tryFetchHotels(buildHotelsUrl(name, checkIn, checkOut, guests), controller.signal);
+          } catch (e) {
+            hotels = null;
           }
+          if (hotels && hotels.length > 0) break;
+          if (controller.signal.aborted || i === attempts.length - 1) break;
+          setHotelSummary('עדיין מחפש... בודק שוב מול ספקי המלונות');
+          await new Promise(r => setTimeout(r, 1300 * (n + 1)));
         }
 
-        if (loadingText) loadingText.textContent = 'מחפש מלונות...';
-        loading.style.display = 'none';
+        clearTimeout(deadline);
+        if (hotelSearchController !== controller) return; // חיפוש חדש יותר כבר רץ
+        hotelSearchController = null;
+        setHotelSearchBusy(false);
 
-        if (!hotels || !Array.isArray(hotels) || hotels.length === 0) {
+        if (!hotels || hotels.length === 0) {
+          setHotelSummary('');
           resultsEl.innerHTML = `
-            <div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: #475569;">
+            <div class="hotel-message" role="alert">
               <div style="font-size: 50px; margin-bottom: 15px;">🏨</div>
-              <h3 style="font-size: 18px; font-weight: 700; color: #334155; margin-bottom: 8px;">לא מצאנו מלונות ליעד הזה כרגע</h3>
-              <p style="font-size: 14px;">לפעמים זה זמני — נסו שוב בעוד רגע, נסו עיר אחרת, או בדקו טיסות ליעד בטאב הטיסות ✈️</p>
+              <h3>${timedOut ? 'החיפוש לוקח יותר מדי זמן' : 'לא מצאנו מלונות ליעד הזה כרגע'}</h3>
+              <p>לפעמים זה זמני. אפשר לנסות שוב, או לבדוק עיר או תאריכים אחרים.</p>
+              <button type="button" class="hotel-filter-btn">נסו שוב</button>
             </div>
           `;
+          resultsEl.querySelector('button').addEventListener('click', () => {
+            fetchHotels(cityHeb, nameVariants, checkIn, checkOut, guests);
+          });
           return;
         }
 
@@ -3679,8 +3737,8 @@
         applyHotelFilters();
       }
 
-      async function tryFetchHotels(url) {
-        const response = await fetch(url);
+      async function tryFetchHotels(url, signal) {
+        const response = await fetch(url, { signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         return Array.isArray(data) ? data : null;
@@ -3723,23 +3781,78 @@
         }
         // 'recommended' - משאירים את הסדר שאגודה החזירה
 
+        const active = countActiveHotelFilters();
+        document.getElementById('hotelFiltersToggle').textContent = active ? `סינון (${active})` : 'סינון';
+        document.getElementById('hotelFiltersClear').style.display = active ? '' : 'none';
+        setHotelSummary(hotelSummaryText(filtered.length));
+
         displayHotels(filtered);
+      }
+
+      function countActiveHotelFilters() {
+        const isHidden = id => document.getElementById(id).closest('.filter-group').style.display === 'none';
+        return (document.getElementById('hotelNameFilter').value.trim() ? 1 : 0) +
+          ['breakfastOnly', 'highScoreOnly'].filter(id => document.getElementById(id).checked && !isHidden(id)).length;
+      }
+
+      function resetHotelFilters() {
+        document.getElementById('hotelNameFilter').value = '';
+        document.getElementById('breakfastOnly').checked = false;
+        document.getElementById('highScoreOnly').checked = false;
+      }
+
+      function clearHotelFilters() {
+        resetHotelFilters();
+        applyHotelFilters();
+      }
+
+      function hotelSummaryText(shown) {
+        const meta = lastHotelSearchMeta || {};
+        const total = hotelResults.length;
+        const short = iso => { const [, m, d] = iso.split('-'); return `${+d}.${+m}`; };
+        const count = shown < total ? `${shown} מתוך ${total} מלונות` : (total === 1 ? 'מלון אחד' : `${total} מלונות`);
+        const guests = Number(meta.guests) === 1 ? 'אורח אחד' : `${meta.guests} אורחים`;
+        return `${count} · ${meta.cityLabel} · ${short(meta.checkIn)} – ${short(meta.checkOut)} · ${guests}`;
       }
 
       document.getElementById('hotelNameFilter').addEventListener('input', applyHotelFilters);
       document.getElementById('breakfastOnly').addEventListener('change', applyHotelFilters);
       document.getElementById('highScoreOnly').addEventListener('change', applyHotelFilters);
       document.getElementById('sortHotels').addEventListener('change', applyHotelFilters);
+      document.getElementById('hotelFiltersClear').addEventListener('click', clearHotelFilters);
+      document.getElementById('hotelFiltersToggle').addEventListener('click', (e) => {
+        const open = document.getElementById('hotelFilterFields').classList.toggle('is-open');
+        e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+
+      function formatIls(n) {
+        return `₪${Math.round(n).toLocaleString('he-IL')}`;
+      }
+
+      // מחיר קודם ואחוז הנחה ללילה. האחוז מוצג רק כשהוא תואם לשני המחירים,
+      // כי ה-API מחזיר לפעמים אחוז שסותר אותם (למשל 20% על ירידה מ-817 ל-204)
+      function hotelDiscountHtml(hotel) {
+        if (!(hotel.discountPercentage > 0 && hotel.crossedOutRate > hotel.dailyRate)) return '';
+        const actual = 100 * (1 - hotel.dailyRate / hotel.crossedOutRate);
+        const matches = Math.abs(actual - hotel.discountPercentage) <= 2;
+        return `<span class="hotel-crossed">${formatIls(hotel.crossedOutRate)}</span>` +
+          (matches ? ` <span class="hotel-discount-badge" dir="ltr">-${Math.round(hotel.discountPercentage)}%</span>` : '');
+      }
 
       function displayHotels(hotels) {
         const resultsEl = document.getElementById('hotelResultsContainer');
 
         if (hotels.length === 0) {
-          resultsEl.innerHTML = '<p class="text-center text-gray-600" style="grid-column: 1 / -1;">אין מלונות התואמים לסינון שנבחר</p>';
+          resultsEl.innerHTML = `
+            <div class="hotel-message">
+              <p>אין מלונות התואמים לסינון שנבחר</p>
+              <button type="button" class="hotel-filter-btn">נקה סינון</button>
+            </div>`;
+          resultsEl.querySelector('button').addEventListener('click', clearHotelFilters);
           return;
         }
 
-        const cheapestTotal = Math.min(...hotels.map(h => h.totalPrice));
+        const cheapestTotal = Math.min(...hotelResults.map(h => h.totalPrice));
         const meta = lastHotelSearchMeta || {};
 
         resultsEl.innerHTML = '';
@@ -3761,35 +3874,31 @@
                ${hotel.reviewCount > 0 ? `<span class="hotel-review-count">${hotel.reviewCount.toLocaleString('he-IL')} ביקורות</span>` : ''}`
             : '';
 
-          // הנחה: מחיר מחוק + אחוז
-          const discount = (hotel.discountPercentage > 0 && hotel.crossedOutRate > 0)
-            ? `<span class="hotel-crossed">₪${Math.round(hotel.crossedOutRate)}</span>
-               <span class="hotel-discount-badge">-${Math.round(hotel.discountPercentage)}%</span>`
-            : '';
+          const nightsText = hotel.nights === 1 ? 'ללילה אחד' : `ל־${hotel.nights} לילות`;
 
           card.innerHTML = `
             <div class="hotel-img-wrap">
-              <img src="${hotel.imageURL || ''}" alt="${escapeHtml(hotel.hotelName)}" loading="lazy"
+              <img src="${escapeHtml((hotel.imageURL || '').replace(/^http:/, 'https:'))}" alt="" loading="lazy"
                 onerror="this.style.display='none'">
               ${hotel.totalPrice === cheapestTotal ? '<div class="hotel-cheapest-ribbon">🔥 הכי זול</div>' : ''}
-              <div class="hotel-name-overlay">
-                ${escapeHtml(hotel.hotelName)}
-                ${stars ? `<span class="hotel-stars">${stars}</span>` : ''}
-              </div>
             </div>
             <div class="hotel-body">
-              ${scoreBadge ? `<div class="hotel-meta-row">${scoreBadge}</div>` : ''}
-              <div class="hotel-price-row">
-                <span class="hotel-nightly">₪${Math.round(hotel.dailyRate)} ללילה ${discount}</span>
-                <span class="hotel-total">₪${Math.round(hotel.totalPrice)} ל־${hotel.nights} לילות</span>
-              </div>
+              <h3 class="hotel-name" dir="auto">${escapeHtml(hotel.hotelName)}</h3>
+              ${scoreBadge || stars ? `<div class="hotel-meta-row">
+                ${stars ? `<span class="hotel-stars" role="img" aria-label="דירוג ${hotel.starRating} כוכבים">${stars}</span>` : ''}
+                ${scoreBadge}
+              </div>` : ''}
               <div class="hotel-tags-row">
                 <span class="breakfast-badge ${hotel.includeBreakfast ? 'yes' : 'no'}">
                   ${hotel.includeBreakfast ? '🍳 כולל ארוחת בוקר' : 'לא כולל ארוחת בוקר'}
                 </span>
                 ${hotel.freeWifi ? '<span class="breakfast-badge yes">📶 WiFi חינם</span>' : ''}
               </div>
-              <div style="display:flex; gap:8px; margin-top:4px;">
+              <div class="hotel-price-row">
+                <div class="hotel-total">${formatIls(hotel.totalPrice)} <small>${nightsText}</small></div>
+                <div class="hotel-nightly">${hotel.nights === 1 ? '' : `${formatIls(hotel.dailyRate)} ללילה `}${hotelDiscountHtml(hotel)}</div>
+              </div>
+              <div class="hotel-actions">
                 <a class="site-go-btn hotel-go-btn" href="${escapeHtml(hotel.landingURL)}" target="_blank" rel="noopener">להזמנה ›</a>
                 <button type="button" class="fav-btn ${faved ? 'faved' : ''}" data-fav-id="${escapeHtml(favId)}" title="שמירה למועדפים">${faved ? '❤️' : '🤍'}</button>
               </div>
@@ -3808,7 +3917,7 @@
               type: 'hotel',
               title: hotel.hotelName,
               subtitle: `${meta.cityHeb || ''} · ${hotel.nights} לילות${hotel.includeBreakfast ? ' · כולל ארוחת בוקר' : ''}`,
-              price: `₪${Math.round(hotel.totalPrice)}`,
+              price: formatIls(hotel.totalPrice),
               url: hotel.landingURL
             });
             refreshVisibleFavButtons();
