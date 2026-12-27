@@ -833,6 +833,13 @@
 
     .flight-input:focus { outline: none; border-color: var(--accent-green); }
 
+    .guests-group { min-width: 120px; max-width: 160px; }
+    .guests-group .flight-input { min-width: 100px; }
+
+    .flight-input.has-error { border-color: #b91c1c; }
+    .field-error { margin: 4px 0 0; color: #b91c1c; font-size: 13px; font-weight: 600; text-align: right; }
+    .field-error:empty { display: none; }
+
     .suggestions-dropdown {
       position: absolute;
       top: 100%;
@@ -1483,6 +1490,18 @@
         background: #fff;
       }
 
+      /* חלונית תחתונה ברוחב מלא, עם רקע כהה מאחוריה */
+      .flatpickr-wrapper { display: block; width: 100%; }
+      html[dir="rtl"] .flatpickr-calendar.static.open {
+        width: 100% !important;
+        padding-bottom: env(safe-area-inset-bottom);
+        box-shadow: 0 0 0 100vmax rgba(15, 23, 42, 0.45) !important;
+      }
+      .flatpickr-calendar.static .flatpickr-rContainer { display: block; width: 100%; }
+      .flatpickr-calendar.static .flatpickr-days,
+      .flatpickr-calendar.static .dayContainer { width: 100% !important; min-width: 0; max-width: none; }
+      .flatpickr-calendar.static .flatpickr-day { max-width: none; }
+
       .flatpickr-calendar::before, .flatpickr-calendar::after { display: none !important; }
       .flatpickr-day { height: 44px !important; line-height: 44px !important; font-size: 16px !important; }
       .flatpickr-monthDropdown-months, .numInput.cur-year { font-size: 16px !important; }
@@ -1491,6 +1510,7 @@
 
       .flight-inputs-row { flex-direction: column; }
       .flight-input-group { max-width: 100%; }
+      .guests-group .flight-input { min-width: 0; }
       .filters-sort-container { flex-direction: column; align-items: stretch; }
       .flight-results-container { grid-template-columns: 1fr; }
       .comparison-result { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
@@ -1746,16 +1766,18 @@
               <label for="hotelCityInput">🏙️ עיר / יעד</label>
               <input type="text" id="hotelCityInput" class="flight-input" placeholder="לדוגמה: לונדון או אילת">
               <div id="hotelCitySuggestions" class="suggestions-dropdown"></div>
+              <p id="hotelCityError" class="field-error" role="alert"></p>
             </div>
 
             <div class="flight-input-group">
               <label for="hotelDateRange">📅 צ'ק-אין - צ'ק-אאוט</label>
-              <input type="text" id="hotelDateRange" class="flight-input" placeholder="בחר תאריכים">
+              <input type="text" id="hotelDateRange" class="flight-input" placeholder="בחרו תאריכים">
+              <p id="hotelDateRangeError" class="field-error" role="alert"></p>
             </div>
 
-            <div class="flight-input-group" style="min-width: 120px; max-width: 160px;">
+            <div class="flight-input-group guests-group">
               <label for="hotelGuests">👥 אורחים</label>
-              <select id="hotelGuests" class="flight-input" style="min-width: 100px;">
+              <select id="hotelGuests" class="flight-input">
                 <option value="1">1</option>
                 <option value="2" selected>2</option>
                 <option value="3">3</option>
@@ -2025,6 +2047,22 @@
       })[c]);
     }
 
+    // הודעת שגיאה מתחת לשדה; טקסט ריק מנקה אותה
+    function setFieldError(inputId, message) {
+      const input = document.getElementById(inputId);
+      const error = document.getElementById(`${inputId.replace(/Input$/, '')}Error`);
+      if (!input || !error) return;
+      error.textContent = message;
+      input.classList.toggle('has-error', !!message);
+      if (message) {
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', error.id);
+      } else {
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-describedby');
+      }
+    }
+
     function safeGtag(eventName, params) {
       try {
         if (typeof gtag === 'function') gtag('event', eventName, params || {});
@@ -2182,7 +2220,9 @@
 
       // לוח שנה מלונות
       const showHotelRange = (instance, checkIn, checkOut) => {
-        instance.input.value = `${checkIn.toLocaleDateString('sv-SE')} עד ${checkOut.toLocaleDateString('sv-SE')}`;
+        const short = d => `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)}`;
+        const nights = Math.round((checkOut - checkIn) / 86400000);
+        instance.input.value = `${short(checkIn)} – ${short(checkOut)} · ${nights === 1 ? 'לילה אחד' : `${nights} לילות`}`;
       };
       let hotelRange = null; // הטווח האחרון שנבחר במלואו
 
@@ -2192,12 +2232,16 @@
           const isFullRange = selectedDates.length === 2 && selectedDates[0].getTime() !== selectedDates[1].getTime();
           if (isFullRange) {
             hotelRange = [...selectedDates];
+            setFieldError('hotelDateRange', '');
             document.getElementById('hotelCheckIn').value = hotelRange[0].toLocaleDateString('sv-SE');
             document.getElementById('hotelCheckOut').value = hotelRange[1].toLocaleDateString('sv-SE');
           } else if (selectedDates.length > 0) {
             // בחירה חלקית: מחזירים את הטווח הקודם, כדי שמה שמוצג יהיה תמיד מה שמחפשים
             if (hotelRange) instance.setDate(hotelRange, false);
-            else instance.clear(false);
+            else {
+              instance.clear(false);
+              setFieldError('hotelDateRange', "יש לבחור גם צ'ק-אין וגם צ'ק-אאוט");
+            }
           }
           if (hotelRange) showHotelRange(instance, ...hotelRange);
         }
@@ -2858,7 +2902,10 @@
 
         input.addEventListener('input', (e) => {
           const query = e.target.value;
-          if (id === 'hotelCity') selectedHotelCity = null;
+          if (id === 'hotelCity') {
+            selectedHotelCity = null;
+            setFieldError('hotelCityInput', '');
+          }
           updateSuggestions(id, query);
         });
 
@@ -3546,12 +3593,13 @@
         const checkOut = document.getElementById('hotelCheckOut').value;
         const guests = document.getElementById('hotelGuests').value;
 
-        if (!cityInputVal) {
-          alert('אנא בחר עיר');
-          return;
-        }
-        if (!checkIn || !checkOut) {
-          alert("אנא בחר תאריכי צ'ק-אין וצ'ק-אאוט");
+        const missingCity = !cityInputVal;
+        const missingDates = !checkIn || !checkOut;
+        setFieldError('hotelCityInput', missingCity ? 'לאן נוסעים? בחרו עיר או יעד' : '');
+        setFieldError('hotelDateRange', missingDates ? "בחרו תאריכי צ'ק-אין וצ'ק-אאוט" : '');
+        if (missingCity || missingDates) {
+          // בתאריכים לא מעבירים פוקוס: הוא היה פותח את הלוח ומסתיר את ההודעה
+          if (missingCity) document.getElementById('hotelCityInput').focus();
           return;
         }
 
