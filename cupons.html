@@ -867,7 +867,7 @@
       transition: background-color 0.2s ease;
     }
 
-    .suggestion-item:hover { background-color: #f5f5f5; }
+    .suggestion-item:hover, .suggestion-item.is-active { background-color: #ecfdf5; }
     .suggestion-item strong { color: var(--primary-green); }
     .suggestion-item small { color: #666; display: block; margin-top: 2px; }
 
@@ -1275,6 +1275,14 @@
     /* סיכום חיפוש + סרגל סינון */
     .hotel-summary { margin-top: 24px; font-size: 15px; font-weight: 700; color: #334155; text-align: right; scroll-margin-top: 76px; }
     .hotel-filters { max-width: none; margin-top: 12px; justify-content: flex-start; }
+
+    /* טופס, סינון ותוצאות באותו רוחב; במסך רחב הטופס בשורה אחת */
+    #hotels-tab .flight-search-container { max-width: none; }
+    @media (min-width: 1024px) {
+      #hotels-tab .flight-search-container { flex-direction: row; align-items: flex-start; }
+      #hotels-tab .flight-inputs-row { flex: 1; flex-wrap: nowrap; }
+      #hotels-tab #searchHotelsBtn { width: 220px; margin: 29px 0 0; min-height: 52px; }
+    }
     .hotel-filters label { white-space: nowrap; }
     .hotel-filter-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
     .hotel-name-group .sort-select { width: 180px; cursor: text; }
@@ -1773,8 +1781,9 @@
           <div class="flight-inputs-row">
             <div class="flight-input-group">
               <label for="hotelCityInput">🏙️ עיר / יעד</label>
-              <input type="text" id="hotelCityInput" class="flight-input" placeholder="לדוגמה: לונדון או אילת">
-              <div id="hotelCitySuggestions" class="suggestions-dropdown"></div>
+              <input type="text" id="hotelCityInput" class="flight-input" placeholder="לדוגמה: לונדון או אילת" autocomplete="off"
+                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hotelCitySuggestions">
+              <div id="hotelCitySuggestions" class="suggestions-dropdown" role="listbox" aria-label="ערים מוצעות"></div>
               <p id="hotelCityError" class="field-error" role="alert"></p>
             </div>
 
@@ -2164,6 +2173,7 @@
         const id = btn.getAttribute('data-fav-id');
         const faved = isFavorite(id);
         btn.classList.toggle('faved', faved);
+        if (btn.hasAttribute('aria-pressed')) btn.setAttribute('aria-pressed', String(faved));
         btn.textContent = faved ? '❤️' : '🤍';
       });
     }
@@ -2848,20 +2858,51 @@
 
       function showHotelCitySuggestions(cities) {
         const list = document.getElementById('hotelCitySuggestions');
-        list.innerHTML = cities.map(c => `
-          <div class="suggestion-item">
+        list.innerHTML = cities.map((c, i) => `
+          <div class="suggestion-item" role="option" id="hotelCityOption${i}" aria-selected="false">
             <strong>${escapeHtml(c.nameHeb)}</strong>${c.countryHeb ? `, ${escapeHtml(c.countryHeb)}` : ''}
           </div>
         `).join('');
-        list.classList.toggle('show', cities.length > 0);
+        toggleHotelCityList(cities.length > 0);
         list.querySelectorAll('.suggestion-item').forEach((item, i) => {
           item.addEventListener('click', () => {
             selectedHotelCity = cities[i];
             document.getElementById('hotelCityInput').value = hotelCityLabel(cities[i]);
-            list.classList.remove('show');
+            toggleHotelCityList(false);
           });
         });
       }
+
+      function toggleHotelCityList(open) {
+        const input = document.getElementById('hotelCityInput');
+        document.getElementById('hotelCitySuggestions').classList.toggle('show', open);
+        input.setAttribute('aria-expanded', open ? 'true' : 'false');
+        input.removeAttribute('aria-activedescendant');
+      }
+
+      // חצים לבחירה, Enter לאישור, Esc לסגירה
+      document.getElementById('hotelCityInput').addEventListener('keydown', (e) => {
+        const list = document.getElementById('hotelCitySuggestions');
+        if (!list.classList.contains('show')) return;
+        const items = [...list.querySelectorAll('.suggestion-item')];
+        const current = items.findIndex(item => item.classList.contains('is-active'));
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          const next = current < 0 ? (step > 0 ? 0 : items.length - 1) : (current + step + items.length) % items.length;
+          items.forEach((item, i) => {
+            item.classList.toggle('is-active', i === next);
+            item.setAttribute('aria-selected', i === next ? 'true' : 'false');
+          });
+          items[next].scrollIntoView({ block: 'nearest' });
+          e.currentTarget.setAttribute('aria-activedescendant', items[next].id);
+        } else if (e.key === 'Enter' && current >= 0) {
+          e.preventDefault();
+          items[current].click();
+        } else if (e.key === 'Escape') {
+          toggleHotelCityList(false);
+        }
+      });
 
       function updateSuggestions(inputId, query) {
         if (inputId === 'hotelCity') showHotelCitySuggestions(searchHotelCities(query));
@@ -2920,7 +2961,10 @@
         });
 
         input.addEventListener('blur', () => {
-          setTimeout(() => { suggestionsDiv.classList.remove('show'); }, 200);
+          setTimeout(() => {
+            if (id === 'hotelCity') toggleHotelCityList(false);
+            else suggestionsDiv.classList.remove('show');
+          }, 200);
         });
 
         input.addEventListener('focus', () => {
@@ -3900,7 +3944,8 @@
               </div>
               <div class="hotel-actions">
                 <a class="site-go-btn hotel-go-btn" href="${escapeHtml(hotel.landingURL)}" target="_blank" rel="noopener">להזמנה ›</a>
-                <button type="button" class="fav-btn ${faved ? 'faved' : ''}" data-fav-id="${escapeHtml(favId)}" title="שמירה למועדפים">${faved ? '❤️' : '🤍'}</button>
+                <button type="button" class="fav-btn ${faved ? 'faved' : ''}" data-fav-id="${escapeHtml(favId)}" title="שמירה למועדפים"
+                  aria-label="שמירת ${escapeHtml(hotel.hotelName)} למועדפים" aria-pressed="${faved}">${faved ? '❤️' : '🤍'}</button>
               </div>
             </div>
           `;
